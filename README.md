@@ -34,7 +34,7 @@
 | **Tested on** | ROG Xbox Ally X (Bazzite): by me · Steam Deck OLED: confirmed by a user · Decky for Windows: reported working by a user, untested by me |
 | **Your files** | Ships no wallpapers. It only bakes ones from *your own* Workshop folder, on your own device. Open source (MIT) |
 
-> **New in v3.2.5:** **Wallpaper on game pages**: the wallpaper can also play on a game's page (the one with Play), with its own position per game. The selector also offers the desktop launcher after an install. v3.2.4 made moves between games smoother (no flash, no flicker, instant resume). v3.2.3 added live adjusting with Quick Access open, Dim / Brightness / Zoom / Position for web wallpapers, and an **Export debug log** button. [Changelog](./CHANGELOG.md)
+> **New in v3.2.6:** **Smoother and lighter**: less battery use, Counter-Strike 2, Dota 2 and Team Fortress 2 get per-game wallpapers, and changes right after Steam starts are kept. Re-bake with the new selector; settings kept. v3.2.5 added **Wallpaper on game pages**, with its own position per game. [Changelog](./CHANGELOG.md)
 
 ## Quick start
 

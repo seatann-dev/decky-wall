@@ -1,0 +1,40 @@
+# Decky.wall dev kit
+
+This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after the cloud workspace reset lost the old one. `python3 build.py 3.2.5 OUT` reproduces the v3.2.5 release byte-for-byte: the 4 selectors, and the zip contents.
+
+| Path | What |
+|---|---|
+| `src/engine.js` | The plugin engine (= `dist/index.js`, unbaked). Edit this. |
+| `src/selector-full.html` | The full-page selector → `video-wallpaper-selector.html` + `live-wallpaper-selector.html` |
+| `src/selector-showcase.html` | The showcase selector → `index.html` + `docs/index.html` |
+| `src/plugin/` | `main.py`, `plugin.json`, `package.json`, `LICENSE` |
+| `build.py VERSION OUT` | Writes the 4 selectors (engine embedded, `LWV` set) and `Live-Wallpaper-vVERSION.zip`. It checks every selector carries the exact engine. |
+| `patches/` | The scripted edits per version (each edit must match exactly once) |
+| `archive/` | The previous sources (v3.2.5) |
+| `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite. Needs `npm install` in `tests/` (jsdom). |
+
+**Release checklist:** see DECKY-WALL-RELEASE-GUIDE.md. The release needs 3 assets: the zip, `video-wallpaper-selector.html` and `decky-wall-desktop.zip`.
+
+## Suites
+- **Engine (real bundle in jsdom):**
+
+  | Suite | Checks |
+  |---|---|
+  | engine | 39 |
+  | apppage | 37 |
+  | allgames | 21 |
+  | fixes322 | 7 |
+  | fallback | 14 |
+  | gamepage | 42 |
+  | v326engine | 22 |
+
+- **Selector:**
+
+  | Suite | Checks |
+  |---|---|
+  | selector | 23 |
+  | selfix | 9 |
+  | v326selector | 9 |
+
+- **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
+- **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.

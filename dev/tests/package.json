@@ -1,0 +1,1 @@
+{ "name": "decky-wall-tests", "private": true, "dependencies": { "jsdom": "^24.1.0" } }

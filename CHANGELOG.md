@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.2.6 — Smoother and lighter (2026-12-18)
+- **Lighter on battery.** The plugin checks which game is selected once a second instead of several times a second, does fewer full-page scans away from Home, and no longer leaves extra timers running in the background over time.
+- **Counter-Strike 2, Dota 2 and Team Fortress 2 now get per-game wallpapers.** Games with short Steam IDs weren't recognized before.
+- **Works with Steam's December 2026 update.** Steam moved game art to a new address; the plugin finds it again (including the blurred background on game pages). And if Steam keeps a game listed as running after you quit it, the wallpaper still comes back.
+- **Changes you make right after Steam starts are kept** (per-game picks and the Home default), and a plugin update applies its new look without restarting Steam.
+- **The status pill is off for new installs.** If you already turned it on or off, your choice is kept.
+- **Selector fixes:** no more stuck "Installing…" after Cancel, no wrong "⚠ Not installed" on an installed wallpaper, and backups use far less memory. **Use this** now asks for the plugin folder first (the download-only install could lose your per-game picks).
+- **Re-bake with the new selector to get this.** Settings are kept. Installing the new zip is optional (only its version number and engine changed).
+
 ## v3.2.5 — Wallpaper on game pages (2026-11-05)
 - **New "Wallpaper on game pages" switch** in Quick Access. Turn it on and the wallpaper also plays on a game's page (the one with the Play button), not just on Home. Off by default, so nothing changes unless you want it. Thanks to MessatsuMaster on Reddit for asking.
 - **Game page position:** a game's page shows a wide strip of art, so a slider picks which part of the video shows there (top, middle, bottom). Each game can keep its own position; games without one use the default slider. **Use default for this game** removes a game's own position. Video wallpapers only.

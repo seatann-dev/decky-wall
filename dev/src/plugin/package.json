@@ -1,0 +1,23 @@
+{
+  "name": "live-wallpaper",
+  "version": "3.2.5",
+  "description": "Video/web live wallpaper for Steam Game Mode Home, with per-game library and on-device saved settings (baked).",
+  "type": "module",
+  "scripts": {
+    "build": "shx rm -rf dist && rollup -c"
+  },
+  "author": "seatann-dev",
+  "license": "MIT",
+  "devDependencies": {
+    "@decky/rollup": "^1.0.1",
+    "@decky/ui": "^4.7.0",
+    "@types/react": "18.3.3",
+    "rollup": "^4.20.0",
+    "shx": "^0.3.4",
+    "typescript": "^5.5.4"
+  },
+  "dependencies": {
+    "@decky/api": "^1.1.2",
+    "react-icons": "^5.2.1"
+  }
+}
