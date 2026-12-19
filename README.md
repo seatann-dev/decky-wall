@@ -155,7 +155,10 @@ Decky.wall has no accounts, no tracking and no analytics. Your wallpapers never 
 | **Converted scenes folder** (read) | Find converted scene videos by Workshop ID | When you click **Converted scenes folder…** in the Scene tab | Yes: scenes stay *Not converted yet* |
 | **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings to `settings.json` in Decky's data folder | When you install it | Uninstall it in Decky |
 
-The selector remembers your three folders and your light/dark choice in the browser's own storage, on this device.
+The selector keeps a few things in the browser's own storage, on this device only:
+- your three folders,
+- the name of the wallpaper you last installed,
+- display choices (light/dark, background, layout, and whether you closed the desktop-launcher offer).
 
 | Web host | What for | Sends |
 |---|---|---|
@@ -165,11 +168,16 @@ The selector remembers your three folders and your light/dark choice in the brow
 
 The plugin itself makes **no internet requests**. It talks only to Decky on your own device (`localhost`).
 
+**Web wallpapers are the exception.** A web wallpaper you bake is its author's web page, and it runs inside Steam. It can load things from its author's own sites, just as it can in Wallpaper Engine. Video wallpapers, including converted scenes, contact nothing.
+
 **The debug log** is written only when you tap **Export debug log**. It goes to Decky's data folder and to your Desktop, and is never sent anywhere. It holds:
+- the local time and time zone,
 - your plugin settings and per-game picks (Steam app IDs),
+- the current wallpaper (its file address in the plugin folder, or a web wallpaper's title),
 - your library's wallpaper IDs,
 - the highlighted game's ID and name,
 - Steam page paths,
+- where Steam's game art sits on screen,
 - the plugin's recent events (mounts, focus changes, timings).
 
 It holds no account details, passwords or file contents.
@@ -178,8 +186,12 @@ It holds no account details, passwords or file contents.
 
 - **Code:** written by Claude (Anthropic's AI) in chat, at my direction.
 - **Me:** the idea, the design, every decision, and all the testing.
-- **Tested on:** ROG Xbox Ally X (Bazzite), in daily use since July 2026. 286 automated checks (13 suites) run the real plugin and selector code in a simulated browser before each release.
-- **Online:** the selector page loads its font from Google Fonts. Links open github.com only when clicked. The plugin itself contacts nothing. No accounts, no tracking.
+- **Tested on:** ROG Xbox Ally X (Bazzite), in daily use since July 2026. 287 automated checks (13 suites) run the real plugin and selector code in a simulated browser before each release.
+- **Online:**
+  - The selector page loads its font from Google Fonts.
+  - Links open github.com only when clicked.
+  - The plugin itself contacts nothing, though a web wallpaper you bake may contact its author's sites.
+  - No accounts, no tracking.
 - **Status:** tested on my own device plus user reports (see *Tested on* above). Please tell me what breaks: [open an issue](../../issues/new/choose).
 
 The full source is in this repo under [`dev/`](./dev): the plugin and selector sources, the build script and every test.

@@ -308,7 +308,7 @@
        tiles.appendChild(tile);
      }
    }
-   setTab(counts.video?'video':(counts.web?'web':'scene'));
+   const _want=scanAndRender.want; scanAndRender.want=null; setTab(_want||(counts.video?'video':(counts.web?'web':'scene'))); /*LWC:scenes*/
  }
  
  async function videoHandle(c){ let vh=null; if(c.meta.file){try{vh=await getByPath(c.dirH,c.meta.file);}catch{}} if(!vh){ for await(const[n,h] of c.dirH.entries()){ if(h.kind==='file'&&/\.(mp4|webm|m4v|mov)$/i.test(n)){vh=h;break;} } } return vh; }
@@ -486,8 +486,8 @@ function deckyGuard(){ LW_SESSION_BAKES++; var w=(LW_SESSION_BAKES>=2)?'<li clas
    for await (const [name,dh] of scenesHandle.entries()){ if(dh.kind!=='directory') continue; let meta; try{ meta=JSON.parse(await (await (await dh.getFileHandle('project.json')).getFile()).text()); }catch{ continue; }
      if(!meta||typeof meta!=='object'||String(meta.type||'').toLowerCase()!=='video') continue; let vh=null; try{ vh=await videoHandle({dirH:dh,meta}); }catch{} if(vh) m.set(name,{dirH:dh,meta}); }
    return m; }
- async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender();}catch{}}
- async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}if(pluginHandle)await permEnsure(pluginHandle,'readwrite');setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
+ async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender.want='scene';scanAndRender();}catch{}}
+ async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(pluginHandle)await permEnsure(pluginHandle,'readwrite');if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
  $('pickwp').onclick=pickWp;$('pickplugin').onclick=pickPlugin;$('resume').onclick=resume;
  (async()=>{ if(!HAS_FSA){setMsg();return;} try{wpHandle=await idbGet('wp')||null;}catch{} try{pluginHandle=await idbGet('plugin')||null;}catch{} try{scenesHandle=await idbGet('scenes')||null;}catch{} setMsg(); if(scenesHandle&&!(await permGranted(scenesHandle,'read')))resumeRow.style.display='flex'; if(wpHandle||pluginHandle){ if(wpHandle&&await permGranted(wpHandle,'read')){scanAndRender();}else{resumeRow.style.display='flex';} if(pluginHandle&&await permGranted(pluginHandle,'readwrite')){ try{ await libRead(); renderLib(); }catch(e){} } } })();
  (function(){var KT='decky.wall.theme',d=document.documentElement;function set(t){d.setAttribute('data-theme',t);try{localStorage.setItem(KT,t);}catch(e){}try{if(window.LWPF)window.LWPF.setConfig({theme:({light:0,dark:1,steam:2})[t]});}catch(e){}var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){bs[i].classList.toggle('on',bs[i].getAttribute('data-tb')===t);}}var cur;try{cur=localStorage.getItem(KT);}catch(e){}if(cur!=='light'&&cur!=='dark'&&cur!=='steam')cur='steam';var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){(function(b){b.onclick=function(){set(b.getAttribute('data-tb'));};})(bs[i]);}set(cur);})();

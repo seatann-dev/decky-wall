@@ -75,11 +75,16 @@ function files(d, pre, out) { out = out || {}; for (const [n, k] of d.kids) { co
     w.document.getElementById("resume").click(); await sleep(150); t = tab(w, /Scene/); if (t) { t.click(); await sleep(20); }
     ok(/Converted ✓/.test(label(w, "Koi Scene")), "resume: after Reconnect, Converted ✓ (" + label(w, "Koi Scene") + ")"); }
   // pick: picking the folder stores it under 'scenes' and rescans
-  { const store = {}; const w = await setup({ sc: null, store }); const sc = scenes(); w.showDirectoryPicker = async (o) => { w.__pickOpt = o; return sc; };
-    tab(w, /Converted scenes folder/).click(); await sleep(150); const t = tab(w, /Scene/); if (t) { t.click(); await sleep(20); }
+  { const store = {}; const wpv = workshop(); wpv.put("100/project.json", JSON.stringify({ type: "video", file: "v.mp4", title: "Neon Rain" })); wpv.put("100/v.mp4", "V"); const w = await setup({ sc: null, store, wp: wpv }); const sc = scenes(); w.showDirectoryPicker = async (o) => { w.__pickOpt = o; return sc; };
+    tab(w, /Converted scenes folder/).click(); await sleep(150);
     ok(store.scenes === sc, "pick: handle saved under idb key 'scenes'");
     ok(w.__pickOpt && w.__pickOpt.mode === "read", "pick: asks read access only");
-    ok(/Converted ✓/.test(label(w, "Koi Scene")), "pick: rescans → Converted ✓"); }
+    ok(/Converted ✓/.test(label(w, "Koi Scene")), "pick: rescans and stays on the Scene tab → Converted ✓ (" + label(w, "Koi Scene") + ")"); }
+  // resumeorder: Reconnect asks Workshop → plugin → scenes (plugin stays second, as in v3.2.6)
+  { const order = []; const mk = (h) => { let p = "prompt"; h.queryPermission = async () => p; h.requestPermission = async () => { order.push(h.name); return (p = "granted"); }; return h; };
+    const w = await page({ wp: mk(workshop()), plugin: mk(plugin()), scenes: mk(scenes()) }); await sleep(100);
+    w.document.getElementById("resume").click(); await sleep(150);
+    ok(order.join(",") === "431960,Live Wallpaper,scene-videos", "resumeorder: " + order.join(",")); }
   // help
   { const w = await setup(); const tx = w.document.body.textContent;
     ok(tx.indexOf("Scene wallpapers are not supported") < 0, "help: 'not supported' text is gone");

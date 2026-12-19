@@ -7,6 +7,10 @@ p = sys.argv[1]; h = open(p, encoding="utf-8").read()
 def rep(old, new, n=1):
     global h; c = h.count(old); assert c == n, (p, c, old[:90]); h = h.replace(old, new)
 
+# After picking the scenes folder, the rescan lands on the Scene tab (not the default Video tab)
+rep("setTab(counts.video?'video':(counts.web?'web':'scene'));",
+    "const _want=scanAndRender.want; scanAndRender.want=null; setTab(_want||(counts.video?'video':(counts.web?'web':'scene'))); /*LWC:scenes*/")
+
 # Help text
 rep("Only <b>Video</b> and <b>Web</b> wallpapers are supported. <b>Scene</b> wallpapers (Wallpaper Engine <code>.pkg</code> puppets) are not — they need Wallpaper Engine’s own renderer. Scene support may come in a future update.",
     "<b>Video</b> and <b>Web</b> wallpapers bake directly. <b>Scene</b> wallpapers (Wallpaper Engine <code>.pkg</code> puppets) need Wallpaper Engine’s own renderer, so they play as a looping video once converted: pick your <b>Converted scenes folder</b> in the Scene tab. The converter is not public yet.")
@@ -33,11 +37,11 @@ rep(" async function resume(){",
     "   for await (const [name,dh] of scenesHandle.entries()){ if(dh.kind!=='directory') continue; let meta; try{ meta=JSON.parse(await (await (await dh.getFileHandle('project.json')).getFile()).text()); }catch{ continue; }\n"
     "     if(!meta||typeof meta!=='object'||String(meta.type||'').toLowerCase()!=='video') continue; let vh=null; try{ vh=await videoHandle({dirH:dh,meta}); }catch{} if(vh) m.set(name,{dirH:dh,meta}); }\n"
     "   return m; }\n"
-    " async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender();}catch{}}\n"
+    " async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender.want='scene';scanAndRender();}catch{}}\n"
     " async function resume(){")
-# Reconnect also re-grants the scenes folder (before the rescan that reads it)
-rep("let ok=false;if(wpHandle&&await permEnsure(wpHandle,'read')){ok=true;scanAndRender();}",
-    "let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}")
+# Reconnect also re-grants the scenes folder: order Workshop -> plugin (2nd, as in v3.2.6) -> scenes, then the rescan that reads it
+rep("let ok=false;if(wpHandle&&await permEnsure(wpHandle,'read')){ok=true;scanAndRender();}if(pluginHandle)await permEnsure(pluginHandle,'readwrite');",
+    "let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(pluginHandle)await permEnsure(pluginHandle,'readwrite');if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}")
 # Restore the saved folder on load; ask to reconnect if its permission lapsed
 rep("try{pluginHandle=await idbGet('plugin')||null;}catch{} setMsg();",
     "try{pluginHandle=await idbGet('plugin')||null;}catch{} try{scenesHandle=await idbGet('scenes')||null;}catch{} setMsg(); if(scenesHandle&&!(await permGranted(scenesHandle,'read')))resumeRow.style.display='flex';")
