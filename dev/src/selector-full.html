@@ -182,7 +182,7 @@
    </div>
    </details>
    <div class="hu-h">Limitations</div>
-   <div class="hu-alt">Only <b>Video</b> and <b>Web</b> wallpapers are supported. <b>Scene</b> wallpapers (Wallpaper Engine <code>.pkg</code> puppets) are not — they need Wallpaper Engine’s own renderer. Scene support may come in a future update. Videos are copied into the plugin folder; very large ones (over ~60 MB) can load slowly on the handheld, so compress big ones with ffmpeg.</div>
+   <div class="hu-alt"><b>Video</b> and <b>Web</b> wallpapers bake directly. <b>Scene</b> wallpapers (Wallpaper Engine <code>.pkg</code> puppets) need Wallpaper Engine’s own renderer, so they play as a looping video once converted: pick your <b>Converted scenes folder</b> in the Scene tab. The converter is not public yet. Videos are copied into the plugin folder; very large ones (over ~60 MB) can load slowly on the handheld, so compress big ones with ffmpeg.</div>
   </div>
  </div>
 
@@ -269,6 +269,7 @@
    gallery.innerHTML='';
    if(!cards.length){ gallery.innerHTML='<div class="empty warn"><b>No wallpapers found here</b>Check you picked your Wallpaper Engine 431960 folder.</div>'; return; }
    cards.sort((a,b)=>a.title.localeCompare(b.title));
+   let _conv=new Map(); if(cards.some(function(c){return c.type==='scene';})){ try{ _conv=await scenesIndex(); }catch{} if(gen!==scanAndRender.gen) return; } cards.forEach(function(c){ if(c.type==='scene') c.conv=_conv.get(c.id)||null; }); /*LWC:scenes*/
    const counts={video:0,web:0,scene:0}; cards.forEach(c=>{counts[c.type]=(counts[c.type]||0)+1;});
    const bar=document.createElement('div'); bar.style.cssText='grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px';
    const TAB=[['video','🎬 Video'],['web','🌐 Web'],['scene','🎨 Scene']]; const tb={};
@@ -280,16 +281,16 @@
    let active=null;
    function setTab(t){ active=t; TAB.forEach(function(p){ const on=(p[0]===t); tb[p[0]].style.background=on?'#58a6ff':'var(--panel)'; tb[p[0]].style.color=on?'#06121f':'var(--fg)'; tb[p[0]].style.borderColor=on?'#58a6ff':'var(--line)'; }); webopts.style.display=(t==='web')?'flex':'none'; renderTiles(); }
    function renderTiles(){ tiles.innerHTML=''; const list=cards.filter(function(c){return c.type===active;});
-     if(active==='scene'){ const n=document.createElement('div'); n.style.cssText='grid-column:1/-1;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);font-size:13px;line-height:1.5'; n.innerHTML='<b class="warn">Scene wallpapers are not supported.</b> Shown so you can see what you have — only <b>Video</b> and <b>Web</b> can be baked.'; tiles.appendChild(n); }
+     if(active==='scene'){ const n=document.createElement('div'); n.style.cssText='grid-column:1/-1;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);font-size:13px;line-height:1.5'; n.textContent='Scenes play as a looping video once converted. The converter is not public yet. '; const sb=document.createElement('button'); sb.type='button'; sb.className='sec'; sb.style.marginLeft='8px'; sb.textContent='Converted scenes folder…'; sb.onclick=pickScenes; const sp=document.createElement('span'); sp.className='pill '+(scenesHandle?'on':'off'); sp.style.marginLeft='6px'; sp.textContent=scenesHandle?scenesHandle.name:'not set'; n.append(sb,sp); tiles.appendChild(n); } /*LWC:scenes*/
      if(!list.length){ const e=document.createElement('div'); e.style.cssText='grid-column:1/-1;color:var(--mut);padding:24px;text-align:center'; e.textContent='No '+active+' wallpapers here.'; tiles.appendChild(e); return; }
      for(const c of list){
        const tile=document.createElement('div'); tile.className='tile';
        const thumbInner=c.thumb?('<img loading="lazy" src="'+c.thumb+'" alt="">'):'<div class="ph"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></div>';
-       const label=(c.type==='video'?'Video wallpaper':c.type==='web'?'Web wallpaper':'Scene · not supported');
+       const label=(c.type==='video'?'Video wallpaper':c.type==='web'?'Web wallpaper':(c.conv?'Converted ✓':'Not converted yet'));
        tile.innerHTML='<div class="thumb">'+thumbInner+'<span class="badge '+c.type+'">'+(BADGE[c.type]||c.type)+'</span></div><div class="meta"><div class="t">'+esc(c.title)+'</div><div class="s">'+label+'</div></div>';
-       if(c.type!=='scene'){ const foot=document.createElement('div');foot.className='foot';
-         const btn=document.createElement('button');btn.textContent=HAS_FSA?'Use this':'Download';btn.onclick=function(){use(c);};foot.appendChild(btn);
-         if(HAS_FSA){const lb=document.createElement('button');lb.className='sec';lb.textContent='＋ Library';lb.onclick=function(){libAdd(c);};foot.appendChild(lb);}
+       if(c.type!=='scene'||c.conv){ const vc=(c.type==='scene')?{id:c.id,title:c.title,type:'video',dirH:c.conv.dirH,meta:c.conv.meta,thumb:c.thumb}:c; /*LWC:scenecard*/ const foot=document.createElement('div');foot.className='foot';
+         const btn=document.createElement('button');btn.textContent=HAS_FSA?'Use this':'Download';btn.onclick=function(){use(vc);};foot.appendChild(btn);
+         if(HAS_FSA){const lb=document.createElement('button');lb.className='sec';lb.textContent='＋ Library';lb.onclick=function(){libAdd(vc);};foot.appendChild(lb);}
          if(c.type==='web'){ const cb=document.createElement('button'); cb.className='sec'; cb.textContent='⚙ Customize'; cb.onclick=function(){editWeb(c);}; foot.appendChild(cb); }
          tile.appendChild(foot);
        } else { tile.style.opacity='0.55'; }
@@ -469,9 +470,15 @@ function deckyGuard(){ LW_SESSION_BAKES++; var w=(LW_SESSION_BAKES>=2)?'<li clas
  }
  async function pickWp(){if(LW_BUSY){lwBusyMsg();return;}try{wpHandle=await window.showDirectoryPicker({id:'wp',mode:'read'});await idbSet('wp',wpHandle);setMsg();scanAndRender();}catch{}}
  async function pickPlugin(){if(LW_BUSY){lwBusyMsg();return;}try{const _h=await window.showDirectoryPicker({id:'plugin',mode:'readwrite'});const _bad=await lwCheckPlugin(_h);if(_bad){howto.style.display='block';steps.innerHTML='';result.innerHTML='<span class="warn">'+esc(_bad)+'</span>';return;}pluginHandle=_h;await idbSet('plugin',pluginHandle);setMsg();try{libRead().then(renderLib);}catch(e){}}catch{}}
- async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;if(wpHandle&&await permEnsure(wpHandle,'read')){ok=true;scanAndRender();}if(pluginHandle)await permEnsure(pluginHandle,'readwrite');setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
+ let scenesHandle=null; /*LWC:scenes*/
+ async function scenesIndex(){ const m=new Map(); if(!scenesHandle||!(await permGranted(scenesHandle,'read'))) return m;
+   for await (const [name,dh] of scenesHandle.entries()){ if(dh.kind!=='directory') continue; let meta; try{ meta=JSON.parse(await (await (await dh.getFileHandle('project.json')).getFile()).text()); }catch{ continue; }
+     if(!meta||typeof meta!=='object'||String(meta.type||'').toLowerCase()!=='video') continue; let vh=null; try{ vh=await videoHandle({dirH:dh,meta}); }catch{} if(vh) m.set(name,{dirH:dh,meta}); }
+   return m; }
+ async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender();}catch{}}
+ async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}if(pluginHandle)await permEnsure(pluginHandle,'readwrite');setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
  $('pickwp').onclick=pickWp;$('pickplugin').onclick=pickPlugin;$('resume').onclick=resume;
- (async()=>{ if(!HAS_FSA){setMsg();return;} try{wpHandle=await idbGet('wp')||null;}catch{} try{pluginHandle=await idbGet('plugin')||null;}catch{} setMsg(); if(wpHandle||pluginHandle){ if(wpHandle&&await permGranted(wpHandle,'read')){scanAndRender();}else{resumeRow.style.display='flex';} if(pluginHandle&&await permGranted(pluginHandle,'readwrite')){ try{ await libRead(); renderLib(); }catch(e){} } } })();
+ (async()=>{ if(!HAS_FSA){setMsg();return;} try{wpHandle=await idbGet('wp')||null;}catch{} try{pluginHandle=await idbGet('plugin')||null;}catch{} try{scenesHandle=await idbGet('scenes')||null;}catch{} setMsg(); if(scenesHandle&&!(await permGranted(scenesHandle,'read')))resumeRow.style.display='flex'; if(wpHandle||pluginHandle){ if(wpHandle&&await permGranted(wpHandle,'read')){scanAndRender();}else{resumeRow.style.display='flex';} if(pluginHandle&&await permGranted(pluginHandle,'readwrite')){ try{ await libRead(); renderLib(); }catch(e){} } } })();
  (function(){var KT='decky.wall.theme',d=document.documentElement;function set(t){d.setAttribute('data-theme',t);try{localStorage.setItem(KT,t);}catch(e){}try{if(window.LWPF)window.LWPF.setConfig({theme:({light:0,dark:1,steam:2})[t]});}catch(e){}var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){bs[i].classList.toggle('on',bs[i].getAttribute('data-tb')===t);}}var cur;try{cur=localStorage.getItem(KT);}catch(e){}if(cur!=='light'&&cur!=='dark'&&cur!=='steam')cur='steam';var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){(function(b){b.onclick=function(){set(b.getAttribute('data-tb'));};})(bs[i]);}set(cur);})();
  function createPathEngine(cv,rawCfg,win){
  var ctx=cv.getContext('2d',{alpha:false}),DEV_W=1920,DEV_H=1080,W=DEV_W,H=DEV_H;

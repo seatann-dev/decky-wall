@@ -11,7 +11,8 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
 | `build.py VERSION OUT` | Writes the 4 selectors (engine embedded, `LWV` set) and `Live-Wallpaper-vVERSION.zip`. It checks every selector carries the exact engine. |
 | `patches/` | The scripted edits per version (each edit must match exactly once) |
 | `archive/` | The previous sources (v3.2.5) |
-| `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite. Needs `npm install` in `tests/` (jsdom). |
+| `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite. Needs Node 18+ and `npm install` in `tests/` (jsdom). |
+| `tools/publish_check.py REPO` | Before each release: fails on PC paths, emails, key-like strings and web hosts missing from the README's Web host table. Personal words come from `~/.config/decky-wall/personal-words.txt` (kept outside the repo). |
 
 **Release checklist:** see DECKY-WALL-RELEASE-GUIDE.md. The release needs 3 assets: the zip, `video-wallpaper-selector.html` and `decky-wall-desktop.zip`.
 
@@ -35,6 +36,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | selector | 23 |
   | selfix | 9 |
   | v326selector | 9 |
+  | v327scene | 22 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
 - **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.

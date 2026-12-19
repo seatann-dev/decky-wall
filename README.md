@@ -29,12 +29,12 @@
 | | Details |
 |---|---|
 | **Where it plays** | Behind the Steam **Game Mode** Home screen (the gamepad UI, not the KDE desktop) |
-| **Wallpapers** | 🎬 **Video**: works &nbsp;·&nbsp; 🌐 **Web**: experimental, many work &nbsp;·&nbsp; 🎨 **Scene**: not supported |
+| **Wallpapers** | 🎬 **Video**: works &nbsp;·&nbsp; 🌐 **Web**: experimental, many work &nbsp;·&nbsp; 🎨 **Scene**: works once converted to video (converter not public yet) |
 | **You need** | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) · Wallpaper Engine with wallpapers you own · Chrome, Edge, Brave or Vivaldi (not Firefox) |
 | **Tested on** | ROG Xbox Ally X (Bazzite): by me · Steam Deck OLED: confirmed by a user · Decky for Windows: reported working by a user, untested by me |
 | **Your files** | Ships no wallpapers. It only bakes ones from *your own* Workshop folder, on your own device. Open source (MIT) |
 
-> **New in v3.2.6:** **Smoother and lighter**: less battery use, Counter-Strike 2, Dota 2 and Team Fortress 2 get per-game wallpapers, and changes right after Steam starts are kept. Re-bake with the new selector; settings kept. v3.2.5 added **Wallpaper on game pages**, with its own position per game. [Changelog](./CHANGELOG.md)
+> **New in v3.2.7:** **Scene update**: a scene that has been converted to a looping video can be baked from the selector's **Scene** tab, like any video. See [Scene wallpapers](#scene-wallpapers). v3.2.6 made the plugin **smoother and lighter**. [Changelog](./CHANGELOG.md)
 
 ## Quick start
 
@@ -95,6 +95,17 @@ Everything below is in **⋯ Quick Access → Live Wallpaper**. Nothing needs a 
 
 Library wallpapers live in the plugin folder (`dist/wp/`) and stream locally, so even big videos start fast. **Reset per-game assignments** clears everything if things get stuck.
 
+## Scene wallpapers
+
+Scene wallpapers use Wallpaper Engine's own renderer, which can't run inside Steam. So Decky.wall plays a **looping video recording** of the scene instead.
+
+1. Convert the scene to a video. Each one goes in its own folder named after its Workshop ID, with a `project.json` of type `video`.
+   The converter is **not public yet**. Until it is, the Scene tab shows every scene as *Not converted yet*.
+2. In the selector, open the **Scene** tab → **Converted scenes folder…** → pick the folder that holds those video folders.
+3. A scene with a video shows **Converted ✓**. Use **Use this** or **＋ Library** as with any video.
+
+A converted scene is a normal video to the plugin. It keeps the scene's Workshop ID, so per-game picks work the same way.
+
 ## Troubleshooting
 
 <details>
@@ -132,6 +143,52 @@ Expected. Wallpaper Engine is an app, not a game, so its tile has no background 
 
 [`catsout/wallpaper-engine-kde-plugin`](https://github.com/catsout/wallpaper-engine-kde-plugin) does the **KDE desktop**; Decky.wall does **Game Mode**. They work side by side.
 </details>
+
+## Privacy & permissions
+
+Decky.wall has no accounts, no tracking and no analytics. Your wallpapers never leave your device.
+
+| Permission / access | Why | When it's asked | Can I say no? |
+|---|---|---|---|
+| **Wallpaper Engine folder** (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** in the selector | Yes, but then nothing can be baked |
+| **Plugin folder** (read + write) | Copy the wallpaper in and write `dist/index.js` (the old one is kept as `index.js.bak`) | When you click **Plugin folder…** | Yes, but then **Use this** and **＋ Library** can't install |
+| **Converted scenes folder** (read) | Find converted scene videos by Workshop ID | When you click **Converted scenes folder…** in the Scene tab | Yes: scenes stay *Not converted yet* |
+| **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings to `settings.json` in Decky's data folder | When you install it | Uninstall it in Decky |
+
+The selector remembers your three folders and your light/dark choice in the browser's own storage, on this device.
+
+| Web host | What for | Sends |
+|---|---|---|
+| fonts.googleapis.com, fonts.gstatic.com | The selector page's font (IBM Plex Sans) | A normal font request (your IP address and browser type, like any web page) |
+| github.com | Links in the selector (changelog, releases, report a problem); opened only when you click one | Nothing until you click |
+| seatann-dev.github.io | The optional desktop launcher opens the latest selector page here | A normal page request |
+
+The plugin itself makes **no internet requests**. It talks only to Decky on your own device (`localhost`).
+
+**The debug log** is written only when you tap **Export debug log**. It goes to Decky's data folder and to your Desktop, and is never sent anywhere. It holds:
+- your plugin settings and per-game picks (Steam app IDs),
+- your library's wallpaper IDs,
+- the highlighted game's ID and name,
+- Steam page paths,
+- the plugin's recent events (mounts, focus changes, timings).
+
+It holds no account details, passwords or file contents.
+
+## How this was made (AI disclosure)
+
+- **Code:** written by Claude (Anthropic's AI) in chat, at my direction.
+- **Me:** the idea, the design, every decision, and all the testing.
+- **Tested on:** ROG Xbox Ally X (Bazzite), in daily use since July 2026. 286 automated checks (13 suites) run the real plugin and selector code in a simulated browser before each release.
+- **Online:** the selector page loads its font from Google Fonts. Links open github.com only when clicked. The plugin itself contacts nothing. No accounts, no tracking.
+- **Status:** tested on my own device plus user reports (see *Tested on* above). Please tell me what breaks: [open an issue](../../issues/new/choose).
+
+The full source is in this repo under [`dev/`](./dev): the plugin and selector sources, the build script and every test.
+
+## Credits
+
+- [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader): the plugin loader this runs on.
+- [IBM Plex Sans](https://github.com/IBM/plex): the selector's font, SIL Open Font License 1.1, served by Google Fonts.
+- [Wallpaper Engine](https://store.steampowered.com/app/431960/Wallpaper_Engine/): wallpapers belong to their Workshop authors. Decky.wall ships none; it only uses the ones in your own Workshop folder.
 
 ## Feedback & testing
 
