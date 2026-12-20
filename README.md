@@ -187,11 +187,7 @@ It holds no account details, passwords or file contents.
 - **Code:** written by Claude (Anthropic's AI) in chat, at my direction.
 - **Me:** the idea, the design, every decision, and all the testing.
 - **Tested on:** ROG Xbox Ally X (Bazzite), in daily use since July 2026. 287 automated checks (13 suites) run the real plugin and selector code in a simulated browser before each release.
-- **Online:**
-  - The selector page loads its font from Google Fonts.
-  - Links open github.com only when clicked.
-  - The plugin itself contacts nothing, though a web wallpaper you bake may contact its author's sites.
-  - No accounts, no tracking.
+- **Online:** the selector loads its font from Google Fonts, and github.com opens only when you click a link. The plugin contacts nothing, though a web wallpaper you bake may contact its author's sites. No accounts, no tracking.
 - **Status:** tested on my own device plus user reports (see *Tested on* above). Please tell me what breaks: [open an issue](../../issues/new/choose).
 
 The full source is in this repo under [`dev/`](./dev): the plugin and selector sources, the build script and every test.
