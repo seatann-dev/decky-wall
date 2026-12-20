@@ -3,7 +3,7 @@
 H=$(dirname "$(realpath "$0")")
 E=$(realpath "${1:-$H/../src/engine.js}"); S=$(realpath "${2:-$H/../src/selector-full.html}"); P=${3:+$(realpath "$3")}
 cd "$H"
-for t in engine apppage allgames fixes322 fallback gamepage v326engine v326b; do
+for t in engine apppage allgames fixes322 fallback gamepage v326engine v326b hidden; do
   printf '%-10s ' "$t"; timeout 300 node "$t.test.js" "$E" 2>&1 | grep -E 'ALL PASS|FAILED|CRASH|FAIL:' | tail -4
 done
 printf '%-10s ' selector; ENG="$E" timeout 300 node selector.test.js "$S" 2>&1 | grep -E 'ALL PASS|FAILED|FAIL:' | tail -4
