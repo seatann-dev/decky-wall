@@ -5,7 +5,7 @@
   - Pick the folder that holds converted scene videos (one folder per Workshop ID). Each scene with a video shows **Converted ✓** and bakes like any video, with **Use this** or **＋ Library**.
   - A converted scene keeps its Workshop ID, so per-game picks work as usual. Scenes without a video show *Not converted yet*.
   - The converter itself is not public yet.
-- **Nothing else changed.** The plugin's code is the same as v3.2.6; only its version number and store description changed. Video and Web bakes write exactly the same files as before.
+- **Nothing else changed.** The plugin's code is the same as v3.2.6; only its version number, author name and store description changed. Video and Web bakes write exactly the same files as before.
 - **README:** new sections on scene wallpapers, privacy and permissions (every folder, web host and what the debug log holds), how it was made (AI disclosure), and credits.
 
 ## v3.2.6 — Smoother and lighter (2026-12-18)
