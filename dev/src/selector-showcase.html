@@ -214,7 +214,10 @@
  const TEMPLATE=b64ToText(TPL_B64);
  const HAS_FSA=!!window.showDirectoryPicker;
  const WP_UPLOAD=HAS_FSA&&/linux/i.test((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')&&!/android|cros/i.test(navigator.userAgent||''); /*LWC:wpupload*/
- if(WP_UPLOAD){const s=document.querySelector('p.sub');if(s)s.textContent=s.textContent.replace('Remembers both folders.','Remembers the plugin folder.');}
+ if(WP_UPLOAD){const s=document.querySelector('p.sub');if(s)s.textContent=s.textContent.replace('Remembers both folders.','Remembers the plugin folder.');const rs=document.querySelector('#resumeRow .mut');if(rs)rs.textContent='allow access, then pick the Wallpaper Engine folder in the window that opens (Chrome on Linux can\'t remember that folder)';}
+ function lwResumeUpload(){ const ua=navigator.userActivation; if(!ua||ua.isActive){ lwPickUpload(); return; } /*LWC:wpresume*/
+  const rs=document.querySelector('#resumeRow .mut'); if(rs) rs.textContent='Now click Wallpaper Engine folder… (Chrome on Linux can\'t remember that folder).'; try{ document.getElementById('pickwp').focus(); }catch(e){} }
+ async function lwUploadDone(){ if(resumeRow.style.display==='none')return; if(pluginHandle&&!(await permGranted(pluginHandle,'readwrite')))return; resumeRow.style.display='none'; }
  function lwFsErr(name,msg){const e=new Error(msg);e.name=name;return e;}
  function lwUploadDir(files){ /* read-only stand-in for a folder handle, built from the files <input webkitdirectory> returns */
   const ok=async()=>'granted', no=(k,n,o)=>{if(k)return lwFsErr('TypeMismatchError',n);if(o&&o.create)return lwFsErr('NotAllowedError','read-only: '+n);return lwFsErr('NotFoundError',n);};
@@ -229,7 +232,7 @@
   return root;}
  let lwWpInput=null;
  function lwPickUpload(){ if(!lwWpInput){ lwWpInput=document.createElement('input'); lwWpInput.type='file'; lwWpInput.setAttribute('webkitdirectory',''); lwWpInput.multiple=true; lwWpInput.style.display='none';
-   lwWpInput.addEventListener('change',function(){const fs=[...(lwWpInput.files||[])];const d=fs.length?lwUploadDir(fs):null;try{lwWpInput.value='';}catch{}if(!d)return;wpHandle=d;setMsg();scanAndRender();});
+   lwWpInput.addEventListener('change',function(){const fs=[...(lwWpInput.files||[])];const d=fs.length?lwUploadDir(fs):null;try{lwWpInput.value='';}catch{}if(!d)return;wpHandle=d;setMsg();scanAndRender();lwUploadDone();});
    document.body.appendChild(lwWpInput); }
   lwWpInput.click(); }
  const $=id=>document.getElementById(id);
@@ -506,7 +509,7 @@ function deckyGuard(){ LW_SESSION_BAKES++; var w=(LW_SESSION_BAKES>=2)?'<li clas
      if(!meta||typeof meta!=='object'||String(meta.type||'').toLowerCase()!=='video') continue; let vh=null; try{ vh=await videoHandle({dirH:dh,meta}); }catch{} if(vh) m.set(name,{dirH:dh,meta}); }
    return m; }
  async function pickScenes(){if(LW_BUSY){lwBusyMsg();return;}try{scenesHandle=await window.showDirectoryPicker({id:'scenes',mode:'read'});await idbSet('scenes',scenesHandle);scanAndRender.want='scene';scanAndRender();}catch{}}
- async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(pluginHandle)await permEnsure(pluginHandle,'readwrite');if(scenesHandle)await permEnsure(scenesHandle,'read');if(_wok){ok=true;scanAndRender();}setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
+ async function resume(){if(LW_BUSY){lwBusyMsg();return;}let ok=false;const _wok=!!(wpHandle&&await permEnsure(wpHandle,'read'));if(pluginHandle)await permEnsure(pluginHandle,'readwrite');if(scenesHandle)await permEnsure(scenesHandle,'read');if(WP_UPLOAD&&!_wok)lwResumeUpload();if(_wok){ok=true;scanAndRender();}setMsg();try{libRead().then(renderLib);}catch(e){}if(ok)resumeRow.style.display='none';}
  $('pickwp').onclick=pickWp;$('pickplugin').onclick=pickPlugin;$('resume').onclick=resume;
  (async()=>{ if(!HAS_FSA){setMsg();return;} try{wpHandle=await idbGet('wp')||null;}catch{} try{pluginHandle=await idbGet('plugin')||null;}catch{} try{scenesHandle=await idbGet('scenes')||null;}catch{} setMsg(); if(scenesHandle&&!(await permGranted(scenesHandle,'read')))resumeRow.style.display='flex'; if(wpHandle||pluginHandle){ if(wpHandle&&await permGranted(wpHandle,'read')){scanAndRender();}else{resumeRow.style.display='flex';} if(pluginHandle&&await permGranted(pluginHandle,'readwrite')){ try{ await libRead(); renderLib(); }catch(e){} } } })();
  (function(){var KT='decky.wall.theme',d=document.documentElement;function set(t){d.setAttribute('data-theme',t);try{localStorage.setItem(KT,t);}catch(e){}try{if(window.LWPF)window.LWPF.setConfig({theme:({light:0,dark:1,steam:2})[t]});}catch(e){}var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){bs[i].classList.toggle('on',bs[i].getAttribute('data-tb')===t);}}var cur;try{cur=localStorage.getItem(KT);}catch(e){}if(cur!=='light'&&cur!=='dark'&&cur!=='steam')cur='steam';var bs=document.querySelectorAll('#themeseg button');for(var i=0;i<bs.length;i++){(function(b){b.onclick=function(){set(b.getAttribute('data-tb'));};})(bs[i]);}set(cur);})();

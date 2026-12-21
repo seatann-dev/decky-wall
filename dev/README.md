@@ -37,7 +37,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | selfix | 9 |
   | v326selector | 9 |
   | v327scene | 23 |
-  | v327wp | 31 |
+  | v327wp | 41 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
 - **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.

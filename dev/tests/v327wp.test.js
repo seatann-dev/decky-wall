@@ -95,6 +95,34 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     const other = new DH("other"); other.put("900/project.json", JSON.stringify({ type: "video", file: "z.mp4", title: "Zebra" })); other.put("900/z.mp4", "Z");
     w.document.getElementById("pickwp").click(); await sleep(20); await upload(w, asUpload(other));
     ok(w.document.getElementById("wpmsg").textContent === "other" && /Zebra/.test(titles(w)) && !/Neon Rain/.test(titles(w)), "repick: shows only the new folder (" + titles(w) + ")"); }
+  // reconnect (linux): a saved plugin folder brings up the Reconnect row; Reconnect asks for the plugin folder first,
+  // then opens the Wallpaper Engine upload window in the same click (an upload cannot be remembered)
+  const saved = (order) => { const h = plugin(); let p = "prompt"; h.queryPermission = async () => p; h.requestPermission = async () => { order.push("perm:" + h.name); return (p = "granted"); }; return h; };
+  { const order = []; const w = await page({ platform: "Linux x86_64", store: { plugin: saved(order) } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    const row = w.document.getElementById("resumeRow");
+    ok(row.style.display === "flex", "reconnect: the Reconnect row shows (" + row.style.display + ")");
+    ok(/Wallpaper Engine folder/.test(row.textContent), "reconnect: the row says the Wallpaper Engine folder is picked again (" + row.textContent.trim() + ")");
+    w.document.getElementById("resume").click(); await sleep(100);
+    ok(order.join(",") === "perm:Live Wallpaper,input", "reconnect: plugin permission first, then the upload window (" + order.join(",") + ")");
+    await upload(w, asUpload(workshop()));
+    ok(w.document.getElementById("wpmsg").textContent === "431960" && /Neon Rain/.test(titles(w)), "reconnect: after the pick the gallery loads (" + titles(w) + ")");
+    ok(row.style.display === "none", "reconnect: the row hides once both folders are back (" + row.style.display + ")"); }
+  // reconnect, slow answer: Chrome's click has expired, so no window can open; the row tells you to click the button
+  { const order = []; const w = await page({ platform: "Linux x86_64", store: { plugin: saved(order) } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    Object.defineProperty(w.navigator, "userActivation", { value: { isActive: false }, configurable: true });
+    w.document.getElementById("resume").click(); await sleep(100); const row = w.document.getElementById("resumeRow");
+    ok(order.join(",") === "perm:Live Wallpaper", "expired: no upload window without a live click (" + order.join(",") + ")");
+    ok(/Now click Wallpaper Engine folder/.test(row.textContent) && row.style.display === "flex", "expired: the row says to click Wallpaper Engine folder… (" + row.textContent.trim() + ")");
+    ok(w.document.activeElement === w.document.getElementById("pickwp"), "expired: the Wallpaper Engine button has focus"); }
+  // reconnect (windows): unchanged, no upload window
+  { const order = []; const wp = workshop(); let p = "prompt"; wp.queryPermission = async () => p; wp.requestPermission = async () => (p = "granted");
+    const w = await page({ platform: "Win32", store: { wp, plugin: saved(order) } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    ok(!/Wallpaper Engine folder/.test(w.document.getElementById("resumeRow").textContent), "windows: the row text is unchanged");
+    w.document.getElementById("resume").click(); await sleep(150);
+    ok(order.indexOf("input") < 0 && /Neon Rain/.test(titles(w)) && w.document.getElementById("resumeRow").style.display === "none", "windows: Reconnect restores both saved folders, no upload window (" + order.join(",") + ")"); }
   // read-only stand-in: never writable, missing names are NotFoundError like a real folder
   { const w = await page({ platform: "Linux x86_64" }); w.document.getElementById("pickwp").click(); await sleep(20); await upload(w, asUpload(workshop()));
     const r = await w.eval("(async()=>{ const o={}; const d=await wpHandle.getDirectoryHandle('100'); o.file=(await (await d.getFileHandle('clip.mp4')).getFile()).size;"
