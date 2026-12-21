@@ -7,6 +7,6 @@ for t in engine apppage allgames fixes322 fallback gamepage v326engine v326b hid
   printf '%-10s ' "$t"; timeout 300 node "$t.test.js" "$E" 2>&1 | grep -E 'ALL PASS|FAILED|CRASH|FAIL:' | tail -4
 done
 printf '%-10s ' selector; ENG="$E" timeout 300 node selector.test.js "$S" 2>&1 | grep -E 'ALL PASS|FAILED|FAIL:' | tail -4
-for t in selfix v326selector v327scene; do printf '%-10s ' $t; ENG="$E" timeout 300 node $t.test.js "$S" 2>&1 | grep -E 'ALL PASS|FAILED|FAIL:' | tail -4; done
+for t in selfix v326selector v327scene v327wp; do printf '%-10s ' $t; ENG="$E" timeout 300 node $t.test.js "$S" 2>&1 | grep -E 'ALL PASS|FAILED|FAIL:' | tail -4; done
 [ -n "$P" ] && { printf '%-10s ' compare; timeout 300 node compare.test.js "$P" "$S" 2>&1 | grep -E 'ALL PASS|FAILED|FAIL:|CRASH' | tail -6; }
 exit 0

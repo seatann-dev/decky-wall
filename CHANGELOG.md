@@ -6,6 +6,7 @@
   - A converted scene keeps its Workshop ID, so per-game picks work as usual. Scenes without a video show *Not converted yet*.
   - The converter itself is not public yet.
 - **The wallpaper comes back by itself when its spot gets hidden.** During Steam's sales, Home's What's New can show a big banner for a moment. If the wallpaper landed on it and a theme then hid that section (for example one that hides Home's tabs), the wallpaper stayed invisible until you left Home. It now notices within about 3 seconds and moves back to the game art.
+- **The Wallpaper Engine folder works again in Chrome on Linux.** Chrome now refuses folders under `~/.local/share` ("can't open this folder because it contains system files"), and Steam keeps Wallpaper Engine's folder there. On Linux, **Wallpaper Engine folder…** now opens Chrome's upload-folder window instead. Chrome asks to upload the files, but they stay on your computer. Chrome can't remember an upload, so you pick this folder on each visit; the plugin folder is still remembered.
 - **Nothing else changed.** Apart from that fix, the plugin's code is the same as v3.2.6 (new version number, author name and store description).
 - **README:** new sections on scene wallpapers, privacy and permissions (every folder, web host and what the debug log holds), how it was made (AI disclosure), and credits.
 

@@ -213,10 +213,29 @@
  function utf8b64(str){return btoa(unescape(encodeURIComponent(str)));}
  const TEMPLATE=b64ToText(TPL_B64);
  const HAS_FSA=!!window.showDirectoryPicker;
+ const WP_UPLOAD=HAS_FSA&&/linux/i.test((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')&&!/android|cros/i.test(navigator.userAgent||''); /*LWC:wpupload*/
+ if(WP_UPLOAD){const s=document.querySelector('p.sub');if(s)s.textContent=s.textContent.replace('Remembers both folders.','Remembers the plugin folder.');}
+ function lwFsErr(name,msg){const e=new Error(msg);e.name=name;return e;}
+ function lwUploadDir(files){ /* read-only stand-in for a folder handle, built from the files <input webkitdirectory> returns */
+  const ok=async()=>'granted', no=(k,n,o)=>{if(k)return lwFsErr('TypeMismatchError',n);if(o&&o.create)return lwFsErr('NotAllowedError','read-only: '+n);return lwFsErr('NotFoundError',n);};
+  const dir=(name)=>({kind:'directory',name,kids:new Map(),queryPermission:ok,requestPermission:ok,
+   async getDirectoryHandle(n,o){const k=this.kids.get(n);if(k&&k.kind==='directory')return k;throw no(k,n,o);},
+   async getFileHandle(n,o){const k=this.kids.get(n);if(k&&k.kind==='file')return k;throw no(k,n,o);},
+   async *entries(){for(const e of [...this.kids])yield e;}, async *keys(){for(const k of [...this.kids.keys()])yield k;}, async *values(){for(const v of [...this.kids.values()])yield v;}});
+  let root=null;
+  for(const f of files){const ps=String(f.webkitRelativePath||'').split('/').filter(Boolean);if(ps.length<2)continue;if(!root)root=dir(ps[0]);let d=root;
+   for(let i=1;i<ps.length-1&&d;i++){let k=d.kids.get(ps[i]);if(!k){k=dir(ps[i]);d.kids.set(ps[i],k);}d=k.kind==='directory'?k:null;}
+   if(!d)continue;const fn=ps[ps.length-1];d.kids.set(fn,{kind:'file',name:fn,queryPermission:ok,requestPermission:ok,getFile:async()=>f});}
+  return root;}
+ let lwWpInput=null;
+ function lwPickUpload(){ if(!lwWpInput){ lwWpInput=document.createElement('input'); lwWpInput.type='file'; lwWpInput.setAttribute('webkitdirectory',''); lwWpInput.multiple=true; lwWpInput.style.display='none';
+   lwWpInput.addEventListener('change',function(){const fs=[...(lwWpInput.files||[])];const d=fs.length?lwUploadDir(fs):null;try{lwWpInput.value='';}catch{}if(!d)return;wpHandle=d;setMsg();scanAndRender();});
+   document.body.appendChild(lwWpInput); }
+  lwWpInput.click(); }
  const $=id=>document.getElementById(id);
  const gallery=$('gallery'),wpmsg=$('wpmsg'),plugmsg=$('plugmsg'),apimsg=$('apimsg'),howto=$('howto'),result=$('result'),steps=$('steps'),resumeRow=$('resumeRow');
  const objUrls=[]; let wpHandle=null,pluginHandle=null;
- apimsg.innerHTML=HAS_FSA?'Both folders are remembered between sessions. You allow access once per visit (browser rule).':'<span class="warn">This browser can\'t install directly. Use a Chromium browser (Chrome, Edge, Brave, or Vivaldi) on the Bazzite desktop. Firefox is not supported (no File System Access API).</span>';
+ apimsg.innerHTML=HAS_FSA?(WP_UPLOAD?'<b>Wallpaper Engine folder:</b> pick it on each visit. Chrome on Linux blocks folders under <code>~/.local/share</code>, where Steam keeps it, so this page opens it as an upload: Chrome asks to upload the files, but they stay on this computer. The plugin folder is remembered between sessions.':'Both folders are remembered between sessions. You allow access once per visit (browser rule).'):'<span class="warn">This browser can\'t install directly. Use a Chromium browser (Chrome, Edge, Brave, or Vivaldi) on the Bazzite desktop. Firefox is not supported (no File System Access API).</span>';
  function openDB(){return new Promise((res,rej)=>{const o=indexedDB.open('deckwall',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onsuccess=()=>res(o.result);o.onerror=()=>rej(o.error);});}
  async function idbGet(k){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction('kv','readonly').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
  async function idbSet(k,v){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
@@ -479,7 +498,7 @@ function deckyGuard(){ LW_SESSION_BAKES++; var w=(LW_SESSION_BAKES>=2)?'<li clas
      download(idx); steps.innerHTML='<li>Put the downloaded <code>index.js</code> in <code>~/homebrew/plugins/Live Wallpaper/dist/</code> (replace), then return to Game Mode.</li>';
    }catch(e){ result.innerHTML='<span class="warn">bake failed: '+esc(e.message||e)+'</span>'; }
  }
- async function pickWp(){if(LW_BUSY){lwBusyMsg();return;}try{wpHandle=await window.showDirectoryPicker({id:'wp',mode:'read'});await idbSet('wp',wpHandle);setMsg();scanAndRender();}catch{}}
+ async function pickWp(){if(LW_BUSY){lwBusyMsg();return;}if(WP_UPLOAD){lwPickUpload();return;} /*LWC:wpupload*/try{wpHandle=await window.showDirectoryPicker({id:'wp',mode:'read'});await idbSet('wp',wpHandle);setMsg();scanAndRender();}catch{}}
  async function pickPlugin(){if(LW_BUSY){lwBusyMsg();return;}try{const _h=await window.showDirectoryPicker({id:'plugin',mode:'readwrite'});const _bad=await lwCheckPlugin(_h);if(_bad){howto.style.display='block';steps.innerHTML='';result.innerHTML='<span class="warn">'+esc(_bad)+'</span>';return;}pluginHandle=_h;await idbSet('plugin',pluginHandle);setMsg();try{libRead().then(renderLib);}catch(e){}}catch{}}
  let scenesHandle=null; /*LWC:scenes*/
  async function scenesIndex(){ const m=new Map(); if(!scenesHandle||!(await permGranted(scenesHandle,'read'))) return m;
