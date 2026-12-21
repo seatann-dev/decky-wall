@@ -6,7 +6,9 @@ Runs the flows a returning Linux user hits, in a hidden Chrome with a throwaway 
   B. return visit with folders saved by an older version (a plugin folder, and a Wallpaper Engine folder saved
      before Chrome 158, which Chrome now blocks): the old folder is not shown as connected, Reconnect opens the
      upload window, the gallery loads and the Reconnect row hides;
-  C. "Use this" on the smallest video: the copied video is byte-identical to the file on disk.
+  C. "Use this" on the smallest video: the copied video is byte-identical to the file on disk;
+  D. plugin 3.2.7 shares the Wallpaper Engine folder as dist/workshop/431960: on a return visit the wallpapers show
+     with no clicks and no upload window (the shared folder here holds each item's project.json).
 The plugin folder is a throwaway folder in the page's own browser storage (OPFS): nothing on disk is written.
 Unit tests (dev/tests) cover the logic; this covers what only a real browser shows.
 
@@ -167,6 +169,22 @@ async def run(port, want, videos):
         check(clicked == "clicked" and h.hexdigest() in out["wp"].values() and out["baked"],
               "C Use this: the copied video is byte-identical and the plugin page is baked",
               "%s, %d bytes; %s" % (title, size, out["result"] if clicked == "clicked" else clicked))
+        # D. return visit, the plugin folder shares the Wallpaper Engine folder
+        items = {}
+        for n in sorted(os.listdir(WPDIR)):
+            pj = os.path.join(WPDIR, n, "project.json")
+            if os.path.isfile(pj): items[n] = open(pj, encoding="utf-8", errors="replace").read()
+        print("shared:", await cdp.ev("""(async()=>{ const items=%s; const root=await navigator.storage.getDirectory();
+          const dist=await (await root.getDirectoryHandle('Live Wallpaper')).getDirectoryHandle('dist');
+          const m=await (await dist.getDirectoryHandle('workshop',{create:true})).getDirectoryHandle('431960',{create:true});
+          for(const [id,txt] of Object.entries(items)){ const w=await (await (await m.getDirectoryHandle(id,{create:true})).getFileHandle('project.json',{create:true})).createWritable(); await w.write(txt); await w.close(); }
+          return Object.keys(items).length+' items in dist/workshop/431960'; })()""" % json.dumps(items)))
+        cdp.events.clear(); await load(cdp, reload=True)
+        got, st = await gallery(cdp)
+        opened = any(e.get("method") == "Page.fileChooserOpened" for e in cdp.events)
+        check(got == want and not opened and st["wp"] == "431960" and st["row"] != "flex",
+              "D shared folder: the wallpapers show on a return visit with no clicks and no upload window",
+              "page %s, upload window %s, pill %s, row %s" % (got, opened, st["wp"], st["row"]))
         reader.cancel()
 
 

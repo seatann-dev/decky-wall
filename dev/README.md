@@ -13,7 +13,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
 | `archive/` | The previous sources (v3.2.5) |
 | `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite. Needs Node 18+ and `npm install` in `tests/` (jsdom). |
 | `tools/publish_check.py REPO` | Before each release: fails on PC paths, emails, key-like strings and web hosts missing from the README's Web host table. Personal words come from `~/.config/decky-wall/personal-words.txt` (kept outside the repo). |
-| `tools/real_chrome_check.py BUILD [WORKSHOP_DIR]` | Before a selector build goes to anyone else (Linux, needs Chrome): runs the first visit, a return visit with folders saved by an older version, Reconnect and Use this in a hidden Chrome with a throwaway profile. Must end with `REAL CHROME CHECK PASS`. |
+| `tools/real_chrome_check.py BUILD [WORKSHOP_DIR]` | Before a selector build goes to anyone else (Linux, needs Chrome): runs the first visit, a return visit with folders saved by an older version, Reconnect, Use this and the plugin's shared Wallpaper Engine folder in a hidden Chrome with a throwaway profile. Must end with `REAL CHROME CHECK PASS`. |
 
 **Release checklist:** see DECKY-WALL-RELEASE-GUIDE.md. The release needs 3 assets: the zip, `video-wallpaper-selector.html` and `decky-wall-desktop.zip`.
 
@@ -38,7 +38,8 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | selfix | 9 |
   | v326selector | 9 |
   | v327scene | 23 |
-  | v327wp | 45 |
+  | v327wp | 54 |
+  | mirror (Python, plugin backend) | 11 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
 - **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.

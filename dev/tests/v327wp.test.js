@@ -55,8 +55,8 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     const inp = w.__inputs[w.__inputs.length - 1];
     ok(!!inp && inp.type === "file" && inp.hasAttribute("webkitdirectory"), "linux: an <input type=file webkitdirectory> is clicked (" + (inp ? inp.outerHTML : "none") + ")");
     ok(w.__dpCalls.length === 0, "linux: showDirectoryPicker not called for the Wallpaper Engine folder (" + JSON.stringify(w.__dpCalls) + ")");
-    ok(/each visit/i.test(w.document.getElementById("apimsg").textContent) && /stay on this computer/i.test(w.document.getElementById("apimsg").textContent), "linux: the note says pick it each visit and the files stay on this computer (" + w.document.getElementById("apimsg").textContent.slice(0, 160) + ")");
-    const sub = w.document.querySelector("p.sub").textContent; ok(!/both folders/i.test(sub) && /Remembers the plugin folder\./.test(sub), "linux: the header no longer says both folders are remembered (" + sub + ")"); }
+    { const am = w.document.getElementById("apimsg").textContent; ok(/through the plugin folder/i.test(am) && /stay on this computer/i.test(am), "linux: the note says the folder comes through the plugin folder; uploads stay on this computer (" + am + ")"); }
+    const sub = w.document.querySelector("p.sub").textContent; ok(/Remembers both folders\./.test(sub), "linux: the header says both folders are remembered (" + sub + ")"); }
   // other systems keep the folder handle (remembered between sessions)
   { const w = await page({ platform: "Win32" }); w.document.getElementById("pickwp").click(); await sleep(50);
     ok(w.__dpCalls.length === 1 && w.__dpCalls[0].id === "wp" && w.__dpCalls[0].mode === "read", "windows: showDirectoryPicker({id:'wp',mode:'read'}) as before (" + JSON.stringify(w.__dpCalls) + ")");
@@ -102,7 +102,7 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
     const row = w.document.getElementById("resumeRow");
     ok(row.style.display === "flex", "reconnect: the Reconnect row shows (" + row.style.display + ")");
-    ok(/Wallpaper Engine folder/.test(row.textContent), "reconnect: the row says the Wallpaper Engine folder is picked again (" + row.textContent.trim() + ")");
+    ok(/just allow access/.test(row.textContent), "reconnect: the row keeps its usual text (" + row.textContent.trim() + ")");
     w.document.getElementById("resume").click(); await sleep(100);
     ok(order.join(",") === "perm:Live Wallpaper,input", "reconnect: plugin permission first, then the upload window (" + order.join(",") + ")");
     await upload(w, asUpload(workshop()));
@@ -136,6 +136,35 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     await upload(w, asUpload(workshop()));
     ok(/Neon Rain/.test(titles(w)) && order.indexOf("read:old") < 0, "old saved folder: the uploaded folder loads, the old one is never read (" + titles(w) + "; " + order.join(",") + ")");
     ok(w.document.getElementById("resumeRow").style.display === "none", "old saved folder: the Reconnect row hides"); }
+  // linux + plugin 3.2.7: the plugin backend shares the Wallpaper Engine folder as dist/workshop/431960 (hard links), and
+  // the page already remembers the plugin folder: Reconnect shows the wallpapers with no upload window (Sea: "usually
+  // reconnected the asset is shown automatic not to click upload again")
+  const withMirror = (p, wp) => { for (const [k, v] of Object.entries(snap(wp))) p.put("dist/workshop/431960/" + k, Buffer.from(v, "base64")); return p; };
+  { const order = []; const w = await page({ platform: "Linux x86_64", store: { plugin: withMirror(saved(order), workshop()) } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    w.document.getElementById("resume").click(); await sleep(250);
+    ok(order.join(",") === "perm:Live Wallpaper", "shared folder, Reconnect: only the plugin folder is asked, no upload window (" + order.join(",") + ")");
+    ok(/Neon Rain/.test(titles(w)) && w.document.getElementById("wpmsg").textContent === "431960", "shared folder, Reconnect: the wallpapers show (" + titles(w) + ")");
+    ok(w.document.getElementById("resumeRow").style.display === "none", "shared folder, Reconnect: the row hides"); }
+  { const w = await page({ platform: "Linux x86_64", store: { plugin: withMirror(plugin(), workshop()) } }); await sleep(300);
+    ok(/Neon Rain/.test(titles(w)) && w.__inputs.length === 0, "shared folder, already allowed: the wallpapers show on load with no clicks (" + titles(w) + ")");
+    ok(w.document.getElementById("resumeRow").style.display !== "flex", "shared folder, already allowed: no Reconnect row"); }
+  { const w = await page({ platform: "Linux x86_64" }); const p = withMirror(plugin(), workshop()); w.showDirectoryPicker = async () => p;
+    w.document.getElementById("pickplugin").click(); await sleep(300);
+    ok(/Neon Rain/.test(titles(w)) && w.__inputs.length === 0, "shared folder, Plugin folder… picked: the wallpapers show (" + titles(w) + ")"); }
+  { const order = []; const p = saved(order); await (await (await p.getDirectoryHandle("dist", { create: true })).getDirectoryHandle("workshop", { create: true })).getDirectoryHandle("431960", { create: true });
+    const w = await page({ platform: "Linux x86_64", store: { plugin: p } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    w.document.getElementById("resume").click(); await sleep(200);
+    ok(order.join(",") === "perm:Live Wallpaper,input", "empty shared folder (no Workshop items): Reconnect opens the upload window (" + order.join(",") + ")"); }
+  { const w = await page({ platform: "Win32", store: { plugin: withMirror(plugin(), workshop()) } }); await sleep(300);
+    ok(w.document.getElementById("wpmsg").textContent === "not set", "windows: the shared folder is not used (" + w.document.getElementById("wpmsg").textContent + ")"); }
+  { const norm = (s) => { const o = {}; for (const [k, v] of Object.entries(s)) { if (k.startsWith("dist/workshop/")) continue; o[k.replace(/_default_[a-z0-9]+/g, "_default_X")] = k.endsWith(".js") ? Buffer.from(Buffer.from(v, "base64").toString("utf8").replace(/_default_[a-z0-9]+/g, "_default_X")).toString("base64") : v; } return o; };
+    const a = await job("fsa", async (w) => { btn(w, "Neon Rain", /Use this/).click(); });
+    const p = withMirror(plugin(), workshop()); const w = await page({ platform: "Linux x86_64", store: { plugin: p } }); await sleep(300); w.eval("LIB = [];");
+    const b0 = btn(w, "Neon Rain", /Use this/); if (b0) b0.click(); await idle(w); await sleep(40);
+    const A = norm(a.files), B = norm(snap(p)); const diff = Object.keys({ ...A, ...B }).filter((k) => A[k] !== B[k]);
+    ok(!!b0 && diff.length === 0, "shared folder: Use this writes the same plugin files as with a real Wallpaper Engine folder (" + (b0 ? diff.join(",") || "same" : "no button") + ")"); }
   // read-only stand-in: never writable, missing names are NotFoundError like a real folder
   { const w = await page({ platform: "Linux x86_64" }); w.document.getElementById("pickwp").click(); await sleep(20); await upload(w, asUpload(workshop()));
     const r = await w.eval("(async()=>{ const o={}; const d=await wpHandle.getDirectoryHandle('100'); o.file=(await (await d.getFileHandle('clip.mp4')).getFile()).size;"
