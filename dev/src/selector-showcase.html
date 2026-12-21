@@ -215,6 +215,7 @@
  const HAS_FSA=!!window.showDirectoryPicker;
  const WP_UPLOAD=HAS_FSA&&/linux/i.test((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'')&&!/android|cros/i.test(navigator.userAgent||''); /*LWC:wpupload*/
  async function lwMirror(){ /*LWC:wpmirror*/ if(!WP_UPLOAD||!pluginHandle||!(await permGranted(pluginHandle,'readwrite')))return null; try{ const d=await (await (await pluginHandle.getDirectoryHandle('dist')).getDirectoryHandle('workshop')).getDirectoryHandle('431960'); for await (const _e of d.entries()) return d; }catch(e){} return null; }
+ if(WP_UPLOAD){ const hs=document.querySelectorAll('.hu-steps li'); if(hs.length===4){ /*LWC:howto*/ hs[1].innerHTML='<b>Plugin folder…</b> → pick your installed <code>Live Wallpaper</code> plugin folder. Your wallpapers come with it: the plugin (3.2.7 or later) shares the Wallpaper Engine folder.'; hs[2].innerHTML='Wallpapers on an SD card, or an older plugin? <b>Wallpaper Engine folder…</b> → pick the <code>431960</code> folder in Chrome\'s upload window (the files stay on this computer).'; } }
  async function lwUseMirror(){ const m=await lwMirror(); if(!m)return false; wpHandle=m; setMsg(); scanAndRender(); return true; }
  function lwResumeUpload(){ const ua=navigator.userActivation; if(!ua||ua.isActive){ lwPickUpload(); return; } /*LWC:wpresume*/
   const rs=document.querySelector('#resumeRow .mut'); if(rs) rs.textContent='Now click Wallpaper Engine folder… (Chrome on Linux can\'t remember that folder).'; try{ document.getElementById('pickwp').focus(); }catch(e){} }

@@ -38,7 +38,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | selfix | 9 |
   | v326selector | 9 |
   | v327scene | 23 |
-  | v327wp | 54 |
+  | v327wp | 57 |
   | mirror (Python, plugin backend) | 11 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.

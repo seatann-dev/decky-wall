@@ -56,13 +56,18 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     ok(!!inp && inp.type === "file" && inp.hasAttribute("webkitdirectory"), "linux: an <input type=file webkitdirectory> is clicked (" + (inp ? inp.outerHTML : "none") + ")");
     ok(w.__dpCalls.length === 0, "linux: showDirectoryPicker not called for the Wallpaper Engine folder (" + JSON.stringify(w.__dpCalls) + ")");
     { const am = w.document.getElementById("apimsg").textContent; ok(/through the plugin folder/i.test(am) && /stay on this computer/i.test(am), "linux: the note says the folder comes through the plugin folder; uploads stay on this computer (" + am + ")"); }
-    const sub = w.document.querySelector("p.sub").textContent; ok(/Remembers both folders\./.test(sub), "linux: the header says both folders are remembered (" + sub + ")"); }
+    const sub = w.document.querySelector("p.sub").textContent; ok(/Remembers both folders\./.test(sub), "linux: the header says both folders are remembered (" + sub + ")");
+    const hu = [...w.document.querySelectorAll(".hu-steps li")].map((li) => li.textContent);
+    ok(hu.length === 4 && /^Plugin folder…/.test(hu[1]) && /shares the Wallpaper Engine folder/.test(hu[1]), "linux: How to use step 2 = Plugin folder…, the wallpapers come with it (" + hu[1] + ")");
+    ok(/SD card/.test(hu[2]) && /older plugin/.test(hu[2]) && /Wallpaper Engine folder…/.test(hu[2]) && /upload window/.test(hu[2]), "linux: How to use step 3 = Wallpaper Engine folder… only for an SD card or an older plugin (" + hu[2] + ")"); }
   // other systems keep the folder handle (remembered between sessions)
   { const w = await page({ platform: "Win32" }); w.document.getElementById("pickwp").click(); await sleep(50);
     ok(w.__dpCalls.length === 1 && w.__dpCalls[0].id === "wp" && w.__dpCalls[0].mode === "read", "windows: showDirectoryPicker({id:'wp',mode:'read'}) as before (" + JSON.stringify(w.__dpCalls) + ")");
     ok(w.__inputs.filter((i) => i.type === "file").length === 0, "windows: no upload picker");
     ok(/Both folders are remembered between sessions/.test(w.document.getElementById("apimsg").textContent), "windows: the note is unchanged");
-    ok(/Remembers both folders\./.test(w.document.querySelector("p.sub").textContent), "windows: the header is unchanged"); }
+    ok(/Remembers both folders\./.test(w.document.querySelector("p.sub").textContent), "windows: the header is unchanged");
+    const hu = [...w.document.querySelectorAll(".hu-steps li")].map((li) => li.textContent);
+    ok(/^Wallpaper Engine folder… → pick the Workshop folder named 431960/.test(hu[1]) && /^Plugin folder… → pick your installed Live Wallpaper plugin folder\.$/.test(hu[2]), "windows: How to use is unchanged (" + hu[1].slice(0, 60) + " | " + hu[2] + ")"); }
   // picked: same gallery as with the real folder, name shown, not saved (an upload cannot be remembered)
   { const store = {}; const w = await page({ platform: "Linux x86_64", store }); w.document.getElementById("pickwp").click(); await sleep(20); await upload(w, asUpload(workshop()));
     const f = await ready("fsa");
