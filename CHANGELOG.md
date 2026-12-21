@@ -7,7 +7,8 @@
   - The converter itself is not public yet.
 - **The wallpaper comes back by itself when its spot gets hidden.** During Steam's sales, Home's What's New can show a big banner for a moment. If the wallpaper landed on it and a theme then hid that section (for example one that hides Home's tabs), the wallpaper stayed invisible until you left Home. It now notices within about 3 seconds and moves back to the game art.
 - **The Wallpaper Engine folder works again in Chrome on Linux.** Chrome now refuses folders under `~/.local/share` ("can't open this folder because it contains system files"), and Steam keeps Wallpaper Engine's folder there. The plugin now shares that folder inside its own folder (`dist/workshop/431960`, hard links, so no extra disk space; refreshed every 5 minutes), and on Linux the selector reads it from there. So both folders are remembered again: **Reconnect saved folders** shows your wallpapers. Without it (an older plugin, or the selector on another computer), **Wallpaper Engine folder…** opens Chrome's upload-folder window: Chrome asks to upload the files, but they stay on your computer.
-- **Nothing else changed.** Apart from that fix, the plugin's code is the same as v3.2.6 (new version number, author name and store description).
+- **The plugin's other code is the same as v3.2.6** (new version number, author name and store description).
+- **How to update:** on Linux, install the new zip first, so **Reconnect saved folders** shows your wallpapers (reinstalling a plugin replaces its folder, so re-add your library after). Then re-bake with the new selector (**Use this**). Settings are kept. Without the new zip the selector still works: **Wallpaper Engine folder…** opens the upload window.
 - **README:** new sections on scene wallpapers, privacy and permissions (every folder, web host and what the debug log holds), how it was made (AI disclosure), and credits.
 
 ## v3.2.6 — Smoother and lighter (2026-12-18)

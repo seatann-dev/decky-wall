@@ -60,6 +60,8 @@ You do steps 1–3 once. After that, changing wallpaper is only step 4.
    | The plugin *(read/write)* | `~/homebrew/plugins/Live Wallpaper` |
 
    `431960` is Wallpaper Engine's Steam app ID; Steam names the folder after it. The selector remembers both folders.
+
+   **Linux + Chrome:** Chrome won't open folders under `~/.local/share`. The plugin (v3.2.7 or later) shares the Workshop folder inside its own folder, so on Linux you only pick the plugin folder. Wallpapers on an SD card can't be shared that way (a different drive): pick their folder with **Wallpaper Engine folder…**, which opens Chrome's upload window (the files stay on your computer).
    </details>
 5. **Go back to Game Mode.** The plugin reloads and your wallpaper plays behind Home.<br>
    Nothing showing? **⋯ → Decky → Live Wallpaper → Reload wallpaper.**
@@ -150,10 +152,10 @@ Decky.wall has no accounts, no tracking and no analytics. Your wallpapers never 
 
 | Permission / access | Why | When it's asked | Can I say no? |
 |---|---|---|---|
-| **Wallpaper Engine folder** (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** in the selector | Yes, but then nothing can be baked |
+| **Wallpaper Engine folder** (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** in the selector (on Linux the selector reads it through the plugin folder instead) | Yes, but then nothing can be baked |
 | **Plugin folder** (read + write) | Copy the wallpaper in and write `dist/index.js` (the old one is kept as `index.js.bak`) | When you click **Plugin folder…** | Yes, but then **Use this** and **＋ Library** can't install |
 | **Converted scenes folder** (read) | Find converted scene videos by Workshop ID | When you click **Converted scenes folder…** in the Scene tab | Yes: scenes stay *Not converted yet* |
-| **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings to `settings.json` in Decky's data folder | When you install it | Uninstall it in Decky |
+| **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings to `settings.json` in Decky's data folder. Links Steam's Wallpaper Engine Workshop files into its own folder (`dist/workshop/431960`: hard links, so no extra disk space; refreshed every 5 minutes) so the selector can read them on Linux, and saves the link counts to `workshop-mirror.json` there. It never changes or moves a Workshop file; uninstalling removes only the links | When you install it | Uninstall it in Decky |
 
 The selector keeps a few things in the browser's own storage, on this device only:
 - your three folders,
