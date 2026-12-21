@@ -186,7 +186,7 @@ It holds no account details, passwords or file contents.
 
 ## How this was made
 
-Claude (Anthropic's AI) wrote the code at my direction. The idea, the design, every decision and all the testing are mine. The full source and every test are in [`dev/`](./dev).
+Coded by Claude Code (Anthropic's AI). The design choices, direction, workflow and testing are mine.
 
 ## Credits
 
