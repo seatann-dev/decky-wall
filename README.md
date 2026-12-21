@@ -184,15 +184,9 @@ The plugin itself makes **no internet requests**. It talks only to Decky on your
 
 It holds no account details, passwords or file contents.
 
-## How this was made (AI disclosure)
+## How this was made
 
-- **Code:** written by Claude (Anthropic's AI) in chat, at my direction.
-- **Me:** the idea, the design, every decision, and all the testing.
-- **Tested on:** ROG Xbox Ally X (Bazzite), in daily use since July 2026. 287 automated checks (13 suites) run the real plugin and selector code in a simulated browser before each release.
-- **Online:** the selector loads its font from Google Fonts, and github.com opens only when you click a link. The plugin contacts nothing, though a web wallpaper you bake may contact its author's sites. No accounts, no tracking.
-- **Status:** tested on my own device plus user reports (see *Tested on* above). Please tell me what breaks: [open an issue](../../issues/new/choose).
-
-The full source is in this repo under [`dev/`](./dev): the plugin and selector sources, the build script and every test.
+Claude (Anthropic's AI) wrote the code at my direction. The idea, the design, every decision and all the testing are mine. The full source and every test are in [`dev/`](./dev).
 
 ## Credits
 
