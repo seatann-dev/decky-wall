@@ -123,6 +123,19 @@ async function job(mode, fn) { const w = await ready(mode); await fn(w); await i
     ok(!/Wallpaper Engine folder/.test(w.document.getElementById("resumeRow").textContent), "windows: the row text is unchanged");
     w.document.getElementById("resume").click(); await sleep(150);
     ok(order.indexOf("input") < 0 && /Neon Rain/.test(titles(w)) && w.document.getElementById("resumeRow").style.display === "none", "windows: Reconnect restores both saved folders, no upload window (" + order.join(",") + ")"); }
+  // linux, a Wallpaper Engine folder saved by an older version (before Chrome 158; Sea's Chrome has one): Chrome now
+  // blocks reading it, so the page must not show it as connected or scan it; Reconnect opens the upload window instead
+  { const order = []; const old = workshop(); let p = "prompt"; old.queryPermission = async () => p; old.requestPermission = async () => { order.push("perm:431960(old)"); return (p = "granted"); };
+    const blocked = () => { order.push("read:old"); throw Object.assign(new Error("blocked"), { name: "NotAllowedError" }); };
+    old.entries = async function* () { blocked(); }; old.values = old.entries; old.keys = old.entries; old.getDirectoryHandle = async () => blocked(); old.getFileHandle = async () => blocked();
+    const w = await page({ platform: "Linux x86_64", store: { wp: old, plugin: saved(order) } }); await sleep(100);
+    w.HTMLInputElement.prototype.click = function () { order.push("input"); w.__inputs.push(this); };
+    ok(w.document.getElementById("wpmsg").textContent !== "431960", "old saved folder: not shown as connected on load (" + w.document.getElementById("wpmsg").textContent + ")");
+    w.document.getElementById("resume").click(); await sleep(100);
+    ok(order.join(",") === "perm:Live Wallpaper,input", "old saved folder: Reconnect skips it and opens the upload window (" + order.join(",") + ")");
+    await upload(w, asUpload(workshop()));
+    ok(/Neon Rain/.test(titles(w)) && order.indexOf("read:old") < 0, "old saved folder: the uploaded folder loads, the old one is never read (" + titles(w) + "; " + order.join(",") + ")");
+    ok(w.document.getElementById("resumeRow").style.display === "none", "old saved folder: the Reconnect row hides"); }
   // read-only stand-in: never writable, missing names are NotFoundError like a real folder
   { const w = await page({ platform: "Linux x86_64" }); w.document.getElementById("pickwp").click(); await sleep(20); await upload(w, asUpload(workshop()));
     const r = await w.eval("(async()=>{ const o={}; const d=await wpHandle.getDirectoryHandle('100'); o.file=(await (await d.getFileHandle('clip.mp4')).getFile()).size;"
