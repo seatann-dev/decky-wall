@@ -11,8 +11,10 @@ function lwSub(f) { _lwSubs.push(f); return function () { _lwSubs = _lwSubs.filt
 function lwThumbUrl(id) { var it = _lwW.items[id]; return it && it.prev && _lwW.media ? _lwW.media + "/t/" + id + "?v=" + it.added : ""; }
 function lwToast(title, body) { try { api.toaster.toast({ title: title, body: body, duration: 3000 }); } catch (e) { } }
 function lwClose() { try { DFL.Navigation.CloseSideMenus(); } catch (e) { } }
+// The game a choice is about: the page you're on, else the one highlighted on Home.
+function lwGame() { var id = lwRouteAppId() || (injector.focusAppId ? String(injector.focusAppId) : ""); return { id: id, name: id ? ((id === String(injector.focusAppId) && injector.focusName) || appName(id) || "app " + id) : "" }; }
 function lwOpen(target) {
-  LWP.game = injector.focusAppId ? String(injector.focusAppId) : ""; LWP.gname = injector.focusName || (LWP.game ? "app " + LWP.game : "");
+  var g = lwGame(); LWP.game = g.id; LWP.gname = g.name;
   LWP.auto = true; LWP.target = (target === "game" && LWP.game && settings.perGame !== false) ? LWP.game : "main";
   try { DFL.Navigation.Navigate(LW_ROUTE); } catch (e) { console.error(LOG, e); } lwClose();
 }
@@ -134,18 +136,18 @@ function LwPicker() {
 }
 // Quick Access: the button and a few quick picks (favourites first, then what you used last).
 function lwQuick() {
-  var P = DFL.PanelSectionRow, main = injector._homeId() || "", per = settings.perGame !== false && injector.focusAppId, out = [];
+  var P = DFL.PanelSectionRow, main = injector._homeId() || "", g = lwGame(), per = settings.perGame !== false && g.id, out = [];
   var row = function (key, props) { return J(P, { key: key, children: J(DFL.ButtonItem, Object.assign({ layout: "below" }, props)) }); };
   out.push(row("lw-choose", { onClick: function () { lwOpen("main"); }, children: "Choose wallpaper" }));
-  if (per) out.push(row("lw-choose-game", { onClick: function () { lwOpen("game"); }, children: "Choose for " + (injector.focusName || "this game") }));
+  if (per) out.push(row("lw-choose-game", { onClick: function () { lwOpen("game"); }, children: "Choose for " + g.name }));
   var ids = lwIds(_lwFav.concat(_lwRecent, (injector.lib || []).map(function (x) { return x.id; })), 600).filter(lwCanPlay).slice(0, 8);
   if (PAYLOAD.type && (main || ids.length)) ids.push("");
   ids.forEach(function (id) {
     var lib = (injector.lib || []).filter(function (x) { return x.id === id; })[0], name = id ? lwNameOf(id) : "From the desktop" + (PAYLOAD.title ? ": " + PAYLOAD.title : ""), it = { id: id || "baked", name: name };
     var src = !id ? lwThumb(it) : (lwThumbUrl(id) || (lib ? injector.libItemUrl("wp/" + id + ".jpg" + (lib.tv ? "?v=" + lib.tv : "")) : lwThumb(it)));
-    out.push(row("lw-q-" + (id || "baked"), { onClick: function () { if (id) lwPick(id, "main"); else { injector.setDefault("default"); lwPing(); } }, children: J("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
+    out.push(row("lw-q-" + (id || "baked"), { onClick: function () { lwPick(id || "baked", "main"); }, children: J("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
       J("img", { key: "i", src: src, alt: "", onError: function (e) { try { e.currentTarget.onerror = null; e.currentTarget.src = lwThumb(it); } catch (x) { } }, style: { width: "72px", height: "40px", objectFit: "cover", borderRadius: "4px", flex: "0 0 auto" } }),
-      J("span", { key: "n", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: (id === main ? "\u2713 " : "") + name })] }) }));
+      J("span", { key: "n", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: (id === main || (!id && main === "baked") ? "\u2713 " : "") + name })] }) }));
   });
   out.push(J(P, { key: "lw-shuffle", children: J(DFL.DropdownItem, { label: "Shuffle the main wallpaper", description: lwShuffleOn() ? (_lwFav.length > 1 ? "From your favourites" : "From all your videos. Mark two or more favourites to choose which.") : undefined, rgOptions: [{ data: "off", label: "Off" }, { data: "day", label: "Every day" }, { data: "wake", label: "Each time it wakes" }], selectedOption: settings.shuffle || "off", onChange: function (o) { apply({ shuffle: o.data }); lwPing(); } }) }));
   return out;

@@ -29,7 +29,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | fallback | 14 |
   | gamepage | 42 |
   | v326engine | 22 |
-  | v330 (list, picks, failures, web isolation, shuffle, the page, update notice) | 61 |
+  | v330 (list, picks, failures, web isolation, shuffle, the page, update notice) | 68 |
 
 - **Selector:**
 

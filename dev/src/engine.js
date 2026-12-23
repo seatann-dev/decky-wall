@@ -120,6 +120,7 @@ function lwWebSafe(p) {
 function lwItemsLoad() {
   if (_lwLoadP) return _lwLoadP;
   var ask; try { ask = Promise.resolve(lwBECall("wallpapers")); } catch (e) { ask = Promise.reject(e); }
+  var w = (typeof window !== "undefined" ? window : globalThis); ask = Promise.race([ask, new Promise(function (_, no) { (w.setTimeout || setTimeout)(function () { no(new Error("the plugin did not answer")); }, 15000); })]); // a call into a backend that just died never ends
   _lwLoadP = ask.then(function (r) {
     if (!r || r.ok !== true || !Array.isArray(r.items)) throw new Error((r && r.error) || "no list");
     var m = {}; r.items.forEach(function (i) { if (i && i.id) m[i.id] = i; });
@@ -132,12 +133,12 @@ function lwItemsLoad() {
 function lwIds(a, max) { return Array.isArray(a) ? a.filter(function (x, i) { return typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x) && a.indexOf(x) === i; }).slice(0, max) : []; }
 function lwBakeKey() { if (!PAYLOAD || !PAYLOAD.type) return ""; var k = lwKeyOf(PAYLOAD), h = 5381; for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return "b" + h.toString(36); }
 function lwNameOf(id) { if (_lwW.items[id]) return _lwW.items[id].name; try { for (var i = 0; i < injector.lib.length; i++) if (injector.lib[i].id === id) return injector.lib[i].name; } catch (e) { } return _lwNames[id] || ""; }
-function lwCanPlay(id) { try { if (injector.lib.some(function (x) { return x.id === id; })) return true; } catch (e) { } return !!lwItemPayload(_lwW.items[id]); }
+function lwCanPlay(id) { if (id === "baked") return !!PAYLOAD.type; try { if (injector.lib.some(function (x) { return x.id === id; })) return true; } catch (e) { } return !!lwItemPayload(_lwW.items[id]); }
 // Use a wallpaper: target "main", or a game's appID.
 function lwPick(id, target) {
   if (!lwCanPlay(id)) return false;
-  _lwNames[id] = lwNameOf(id); _lwRecent = lwIds([id].concat(_lwRecent), 12); injector._fail = null; injector._hold = null;
-  if (target === "main") { if (lwShuffleOn()) _lwSh = { day: lwToday(), id: id }; injector.setDefault(id); } else injector.setAssign(id, String(target));
+  if (id !== "baked") { _lwNames[id] = lwNameOf(id); _lwRecent = lwIds([id].concat(_lwRecent), 12); } injector._fail = null; injector._hold = null;
+  if (target === "main") { if (lwShuffleOn()) _lwSh = { day: lwToday(), id: id, up: 1 }; injector.setDefault(id); } else injector.setAssign(id, String(target));
   if (!settings.enabled) apply({ enabled: true });
   lwBEPersistNow(); lwPing(); return true;
 }
@@ -413,6 +414,7 @@ class LiveInjector {
         const sp = this.pauseInGame && gameRunning();
         if (sp !== this.paused) {
             this.paused = sp;
+            if (!sp && this.p && this.p.iso) lwItemsLoad();
             for (const m of this.mounts) {
                 try {
                     if (m.kind === "video") {
@@ -809,8 +811,10 @@ function lwSub(f) { _lwSubs.push(f); return function () { _lwSubs = _lwSubs.filt
 function lwThumbUrl(id) { var it = _lwW.items[id]; return it && it.prev && _lwW.media ? _lwW.media + "/t/" + id + "?v=" + it.added : ""; }
 function lwToast(title, body) { try { api.toaster.toast({ title: title, body: body, duration: 3000 }); } catch (e) { } }
 function lwClose() { try { DFL.Navigation.CloseSideMenus(); } catch (e) { } }
+// The game a choice is about: the page you're on, else the one highlighted on Home.
+function lwGame() { var id = lwRouteAppId() || (injector.focusAppId ? String(injector.focusAppId) : ""); return { id: id, name: id ? ((id === String(injector.focusAppId) && injector.focusName) || appName(id) || "app " + id) : "" }; }
 function lwOpen(target) {
-  LWP.game = injector.focusAppId ? String(injector.focusAppId) : ""; LWP.gname = injector.focusName || (LWP.game ? "app " + LWP.game : "");
+  var g = lwGame(); LWP.game = g.id; LWP.gname = g.name;
   LWP.auto = true; LWP.target = (target === "game" && LWP.game && settings.perGame !== false) ? LWP.game : "main";
   try { DFL.Navigation.Navigate(LW_ROUTE); } catch (e) { console.error(LOG, e); } lwClose();
 }
@@ -932,18 +936,18 @@ function LwPicker() {
 }
 // Quick Access: the button and a few quick picks (favourites first, then what you used last).
 function lwQuick() {
-  var P = DFL.PanelSectionRow, main = injector._homeId() || "", per = settings.perGame !== false && injector.focusAppId, out = [];
+  var P = DFL.PanelSectionRow, main = injector._homeId() || "", g = lwGame(), per = settings.perGame !== false && g.id, out = [];
   var row = function (key, props) { return J(P, { key: key, children: J(DFL.ButtonItem, Object.assign({ layout: "below" }, props)) }); };
   out.push(row("lw-choose", { onClick: function () { lwOpen("main"); }, children: "Choose wallpaper" }));
-  if (per) out.push(row("lw-choose-game", { onClick: function () { lwOpen("game"); }, children: "Choose for " + (injector.focusName || "this game") }));
+  if (per) out.push(row("lw-choose-game", { onClick: function () { lwOpen("game"); }, children: "Choose for " + g.name }));
   var ids = lwIds(_lwFav.concat(_lwRecent, (injector.lib || []).map(function (x) { return x.id; })), 600).filter(lwCanPlay).slice(0, 8);
   if (PAYLOAD.type && (main || ids.length)) ids.push("");
   ids.forEach(function (id) {
     var lib = (injector.lib || []).filter(function (x) { return x.id === id; })[0], name = id ? lwNameOf(id) : "From the desktop" + (PAYLOAD.title ? ": " + PAYLOAD.title : ""), it = { id: id || "baked", name: name };
     var src = !id ? lwThumb(it) : (lwThumbUrl(id) || (lib ? injector.libItemUrl("wp/" + id + ".jpg" + (lib.tv ? "?v=" + lib.tv : "")) : lwThumb(it)));
-    out.push(row("lw-q-" + (id || "baked"), { onClick: function () { if (id) lwPick(id, "main"); else { injector.setDefault("default"); lwPing(); } }, children: J("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
+    out.push(row("lw-q-" + (id || "baked"), { onClick: function () { lwPick(id || "baked", "main"); }, children: J("div", { style: { display: "flex", alignItems: "center", gap: "10px" }, children: [
       J("img", { key: "i", src: src, alt: "", onError: function (e) { try { e.currentTarget.onerror = null; e.currentTarget.src = lwThumb(it); } catch (x) { } }, style: { width: "72px", height: "40px", objectFit: "cover", borderRadius: "4px", flex: "0 0 auto" } }),
-      J("span", { key: "n", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: (id === main ? "\u2713 " : "") + name })] }) }));
+      J("span", { key: "n", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: (id === main || (!id && main === "baked") ? "\u2713 " : "") + name })] }) }));
   });
   out.push(J(P, { key: "lw-shuffle", children: J(DFL.DropdownItem, { label: "Shuffle the main wallpaper", description: lwShuffleOn() ? (_lwFav.length > 1 ? "From your favourites" : "From all your videos. Mark two or more favourites to choose which.") : undefined, rgOptions: [{ data: "off", label: "Off" }, { data: "day", label: "Every day" }, { data: "wake", label: "Each time it wakes" }], selectedOption: settings.shuffle || "off", onChange: function (o) { apply({ shuffle: o.data }); lwPing(); } }) }));
   return out;

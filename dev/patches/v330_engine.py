@@ -35,6 +35,7 @@ function lwWebSafe(p) {
 function lwItemsLoad() {
   if (_lwLoadP) return _lwLoadP;
   var ask; try { ask = Promise.resolve(lwBECall("wallpapers")); } catch (e) { ask = Promise.reject(e); }
+  var w = (typeof window !== "undefined" ? window : globalThis); ask = Promise.race([ask, new Promise(function (_, no) { (w.setTimeout || setTimeout)(function () { no(new Error("the plugin did not answer")); }, 15000); })]); // a call into a backend that just died never ends
   _lwLoadP = ask.then(function (r) {
     if (!r || r.ok !== true || !Array.isArray(r.items)) throw new Error((r && r.error) || "no list");
     var m = {}; r.items.forEach(function (i) { if (i && i.id) m[i.id] = i; });
@@ -47,12 +48,12 @@ function lwItemsLoad() {
 function lwIds(a, max) { return Array.isArray(a) ? a.filter(function (x, i) { return typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x) && a.indexOf(x) === i; }).slice(0, max) : []; }
 function lwBakeKey() { if (!PAYLOAD || !PAYLOAD.type) return ""; var k = lwKeyOf(PAYLOAD), h = 5381; for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return "b" + h.toString(36); }
 function lwNameOf(id) { if (_lwW.items[id]) return _lwW.items[id].name; try { for (var i = 0; i < injector.lib.length; i++) if (injector.lib[i].id === id) return injector.lib[i].name; } catch (e) { } return _lwNames[id] || ""; }
-function lwCanPlay(id) { try { if (injector.lib.some(function (x) { return x.id === id; })) return true; } catch (e) { } return !!lwItemPayload(_lwW.items[id]); }
+function lwCanPlay(id) { if (id === "baked") return !!PAYLOAD.type; try { if (injector.lib.some(function (x) { return x.id === id; })) return true; } catch (e) { } return !!lwItemPayload(_lwW.items[id]); }
 // Use a wallpaper: target "main", or a game's appID.
 function lwPick(id, target) {
   if (!lwCanPlay(id)) return false;
-  _lwNames[id] = lwNameOf(id); _lwRecent = lwIds([id].concat(_lwRecent), 12); injector._fail = null; injector._hold = null;
-  if (target === "main") { if (lwShuffleOn()) _lwSh = { day: lwToday(), id: id }; injector.setDefault(id); } else injector.setAssign(id, String(target));
+  if (id !== "baked") { _lwNames[id] = lwNameOf(id); _lwRecent = lwIds([id].concat(_lwRecent), 12); } injector._fail = null; injector._hold = null;
+  if (target === "main") { if (lwShuffleOn()) _lwSh = { day: lwToday(), id: id, up: 1 }; injector.setDefault(id); } else injector.setAssign(id, String(target));
   if (!settings.enabled) apply({ enabled: true });
   lwBEPersistNow(); lwPing(); return true;
 }
@@ -95,6 +96,11 @@ rep("    _swapMedia(want){\n", """    _anyPick() { return !!((this.lib && this.l
     _swapMedia(want){
 """)
 rep("    reload() { this._dropSpare();", "    reload() { this._fail = null; this._hold = null; this._dropSpare();")
+# after a game a web wallpaper loads again: its address is old if the backend restarted meanwhile
+rep("""            this.paused = sp;
+            for (const m""", """            this.paused = sp;
+            if (!sp && this.p && this.p.iso) lwItemsLoad();
+            for (const m""")
 # waking up: Steam has no steady signal for it, but the tick (every 1.5 s at most) stops while the device sleeps
 rep("""    tick() {
         if (!this.running)
