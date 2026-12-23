@@ -15,6 +15,7 @@ src = lambda *p: os.path.join(HERE, "src", *p)
 eng = open(src("engine.js"), encoding="utf-8").read()
 assert "__LW_HEAD__" in eng and "__LW_MEDIA__" in eng, "engine must be unbaked"
 assert "engine v" + ver in eng, "set the log header version in src/engine.js to v" + ver
+assert 'LW_VERSION = "%s"' % ver in eng, "set LW_VERSION in src/engine.js to " + ver
 b64 = base64.b64encode(eng.encode("utf-8")).decode()
 shim64 = base64.b64encode(open(src("plugin", "web-shim.js"), "rb").read()).decode()
 

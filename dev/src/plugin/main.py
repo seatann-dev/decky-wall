@@ -141,7 +141,8 @@ async def _mirror_loop():
 
 
 # ---- Wallpapers: the list, and two read-only file servers -------------------------------------------------------
-# Steam's UI plays a wallpaper from http://localhost:<port>/i/<id>/<file>. Nothing is copied: files are read where
+# Steam's UI plays a wallpaper from http://localhost:<port>/<key>/i/<id>/<file>. The key is random for every start, so a
+# web site open in a browser can't guess an address and learn which wallpapers are here. Nothing is copied: files are read where
 # Steam or the user keeps them. Two ports, so a web wallpaper (someone else's web page) shares an address neither with
 # Decky, which hands its access key to any page on its own address, nor with the user's own videos.
 PORTS = {"media": 41430, "web": 41431}  # preferred; any free port if taken
@@ -157,6 +158,7 @@ MIME = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": 
 ID_OK = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 CHUNK = 256 * 1024
 _items, _servers, _conns = {}, {}, set()
+KEY = os.urandom(9).hex()
 
 
 def _inside(root, rel):
@@ -462,9 +464,9 @@ def gif_still(b):
 def _route(kind, path):
     """(file path, None) or (None, bytes+type) for a request path, or None. Each port answers only for its own kind."""
     parts = unquote(path.split("?")[0].split("#")[0], errors="replace").split("/")
-    if len(parts) < 3 or parts[0] != "":
+    if len(parts) < 4 or parts[0] != "" or parts[1] != KEY:
         return None
-    what, iid, rel = parts[1], parts[2], "/".join(parts[3:])
+    what, iid, rel = parts[2], parts[3], "/".join(parts[4:])
     if what == "wp":  # web wallpapers baked by the selector: dist/wp/<folder>/...
         if kind != "web" or not ID_OK.match(iid) or not rel:
             return None
@@ -678,7 +680,7 @@ class Plugin:
             loop = asyncio.get_running_loop()
             await servers_start()
             bad = await loop.run_in_executor(None, scan_now)
-            return {"ok": True, **ports(), **(await loop.run_in_executor(None, listing)), "skipped": bad}
+            return {"ok": True, "key": KEY, **ports(), **(await loop.run_in_executor(None, listing)), "skipped": bad}
         except Exception as e:
             return {"ok": False, "error": str(e)[:300]}
 

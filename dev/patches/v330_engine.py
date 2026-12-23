@@ -12,15 +12,15 @@ rep("var PG_KEY=\"live-wallpaper.pergame.v1\";\n", """var PG_KEY="live-wallpaper
 // The backend lists every wallpaper and serves it from its own local address (main.py, "Wallpapers"). A pick is an ID:
 // it resolves to a library copy if there is one, else to this list, so a plugin update can't lose it.
 var LW_ROUTE = "/live-wallpaper", LW_WAIT = { type: "", wait: true };
-var _lwW = { state: "loading", items: {}, media: 0, web: 0, folders: [], err: "", by: Date.now() + 8000 };
+var _lwW = { state: "loading", items: {}, media: "", web: "", folders: [], err: "", by: Date.now() + 8000 };
 var _lwFav = [], _lwRecent = [], _lwNames = {}, _lwSh = { day: "", id: "" }, _lwSubs = [], _lwLoadP = null;
 function lwPing() { _lwSubs.slice().forEach(function (f) { try { f(); } catch (e) { } }); }
 function lwWait() { return _lwW.state === "loading" && Date.now() < _lwW.by; }
 function lwEnc(p) { return String(p).split("/").map(encodeURIComponent).join("/"); }
 function lwItemPayload(it) {
   if (!it || it.no) return null;
-  if (it.type === "video" && _lwW.media) return { type: "video", video: "http://localhost:" + _lwW.media + "/i/" + it.id + "/" + lwEnc(it.file) + "?v=" + it.added, title: it.name, id: it.id };
-  if (it.type === "web" && _lwW.web) return { type: "web", url: "http://localhost:" + _lwW.web + "/i/" + it.id + "/" + lwEnc(it.file) + "?v=" + it.added + "-" + (it.ov || ""), title: it.name, id: it.id, iso: 1 };
+  if (it.type === "video" && _lwW.media) return { type: "video", video: _lwW.media + "/i/" + it.id + "/" + lwEnc(it.file) + "?v=" + it.added, title: it.name, id: it.id };
+  if (it.type === "web" && _lwW.web) return { type: "web", url: _lwW.web + "/i/" + it.id + "/" + lwEnc(it.file) + "?v=" + it.added + "-" + (it.ov || ""), title: it.name, id: it.id, iso: 1 };
   return null;
 }
 // A web wallpaper is someone else's page. On Decky's address it could ask Decky for its access key, so it plays from the
@@ -28,7 +28,7 @@ function lwItemPayload(it) {
 function lwWebSafe(p) {
   if (!p || p.type !== "web" || !p.url || p.iso || p.sand) return p;
   var m = /^http:\\/\\/localhost:1337\\/plugins\\/Live%20Wallpaper\\/dist\\/wp\\/(.+)$/.exec(p.url);
-  if (m && _lwW.web) return { type: "web", url: "http://localhost:" + _lwW.web + "/wp/" + m[1], title: p.title, iso: 1 };
+  if (m && _lwW.web) return { type: "web", url: _lwW.web + "/wp/" + m[1], title: p.title, iso: 1 };
   if (m && lwWait()) return LW_WAIT;
   return Object.assign({}, p, { sand: 1 });
 }
@@ -38,7 +38,7 @@ function lwItemsLoad() {
   _lwLoadP = ask.then(function (r) {
     if (!r || r.ok !== true || !Array.isArray(r.items)) throw new Error((r && r.error) || "no list");
     var m = {}; r.items.forEach(function (i) { if (i && i.id) m[i.id] = i; });
-    _lwW.items = m; _lwW.media = r.media || 0; _lwW.web = r.web || 0; _lwW.folders = r.folders || []; _lwW.skipped = r.skipped || 0; _lwW.state = "ok"; _lwW.err = "";
+    _lwW.items = m; var at = function (port) { return port ? "http://localhost:" + port + "/" + r.key : ""; }; _lwW.media = at(r.media); _lwW.web = at(r.web); _lwW.folders = r.folders || []; _lwW.skipped = r.skipped || 0; _lwW.state = "ok"; _lwW.err = "";
   }).catch(function (e) { if (_lwW.state !== "ok") _lwW.state = "none"; _lwW.err = String((e && e.message) || e || "").slice(0, 200); lwLog("list: " + _lwW.err); }).then(function () {
     _lwLoadP = null; try { lwShuffle(); } catch (e) { } try { if (injector) injector.itemsChanged(); } catch (e) { } lwPing(); return _lwW.state;
   });
@@ -86,10 +86,10 @@ rep("    _swapMedia(want){\n", """    _anyPick() { return !!((this.lib && this.l
     itemsChanged() { try { var k = this._curKey; this._applyHomeDefault(); this._curKey = k; if (this.running) this.applyForFocus(); } catch (e) { } }
     _mediaFailed(v, p) { try {
         if (v.__lwDead) return; var id = p.id || lwKeyOf(p), self = this, w = (typeof window !== "undefined" ? window : globalThis);
-        var f = this._fail; if (!f || f.id !== id) f = this._fail = { id: id, n: 0 }; f.n++; f.title = p.title || ""; f.code = (v.error && v.error.code) || 0; f.again = f.n < 3 && /^http/.test(p.video || "");
+        var f = this._fail; if (!f || f.id !== id) f = this._fail = { id: id, n: 0 }; f.n++; f.title = p.title || ""; f.code = (v.error && v.error.code) || 0; f.again = f.n < 7 && f.code !== 3 && /^http/.test(p.video || ""); /* a drive may need a minute after sleep */
         lwLog("video failed (" + f.n + ") code " + f.code + " " + String(p.video || "").slice(0, 90)); this._hold = lwKeyOf(p); var hold = this._hold;
         for (const m of [...this.mounts]) this.removeMount(m); this.mounts = []; this.pilled = false; this._dropSpare(); this._unhideAll();
-        if (f.again) (w.setTimeout || setTimeout)(function () { if (self._fail !== f || !self.running) return; lwItemsLoad().then(function () { if (self._fail !== f) return; if (self._hold === hold) self._hold = null; self._curKey = null; self.applyForFocus(); }); }, f.n === 1 ? 1500 : 6000);
+        if (f.again) (w.setTimeout || setTimeout)(function () { if (self._fail !== f || !self.running) return; lwItemsLoad().then(function () { if (self._fail !== f) return; if (self._hold === hold) self._hold = null; self._curKey = null; self.applyForFocus(); }); }, [1500, 6000][f.n - 1] || 45000);
         lwPing();
     } catch (e) { } } /*LW330:fail*/
     _swapMedia(want){
@@ -125,22 +125,23 @@ rep("return JSON.stringify({ ver: 1, settings: settings, pg: pg, def: def });", 
 rep("""if (o.fit === "cover" || o.fit === "contain") r.fit = o.fit; return r; }""", """if (o.fit === "cover" || o.fit === "contain") r.fit = o.fit; if (o.shuffle === "off" || o.shuffle === "day" || o.shuffle === "wake") r.shuffle = o.shuffle; return r; }""")
 rep("""var _dv = (_lwDefPre !== undefined) ? _lwDefPre : (typeof d.def === "string" ? d.def : ""); /*LW326:preedits*/""", """_lwFav = lwIds(d.fav, 500); _lwRecent = lwIds(d.recent, 12); _lwNames = {}; if (d.names && typeof d.names === "object") for (var _nk in d.names) if (typeof d.names[_nk] === "string") _lwNames[_nk] = d.names[_nk].slice(0, 200); _lwSh = (d.sh && typeof d.sh.id === "string") ? { day: String(d.sh.day || ""), id: d.sh.id } : { day: "", id: "" };
     var _dv = (_lwDefPre !== undefined) ? _lwDefPre : (typeof d.def === "string" ? d.def : ""); /*LW326:preedits*/ if (_lwDefPre === undefined && lwBakeKey() && d.bk !== lwBakeKey()) { _lwNewBake = true; if (_dv) lwLog("new desktop bake wins over the Quick Access default"); _dv = ""; } /*LW330:bakewins*/""")
-rep('["enabled","pauseInGame","showPill","perGame","allGames","gamePage"]', '["enabled","pauseInGame","showPill","perGame","allGames","gamePage","blurAdult"]')
+rep('["enabled","pauseInGame","showPill","perGame","allGames","gamePage"]', '["enabled","pauseInGame","showPill","perGame","allGames","gamePage","blurAdult","updateCheck"]')
 rep("var _lwPanelSet = null; var _lwPre = {};", "var _lwPanelSet = null; var _lwPre = {}, _lwNewBake = false;")
 rep("_lwPgPre = null; _lwDefPre = undefined; if (_hadPre || _hadEd) lwBEPersistNow(); })", "_lwPgPre = null; _lwDefPre = undefined; if (_hadPre || _hadEd || _lwNewBake) lwBEPersistNow(); _lwNewBake = false; lwItemsLoad().then(function (st) { if (st === \"none\") [5000, 20000].forEach(function (ms) { (w.setTimeout || setTimeout)(function () { if (_lwW.state !== \"ok\") lwItemsLoad(); }, ms); }); }); })")
 rep("    injector.setConfig(toCfg(settings));\n    if (settings.enabled)\n        injector.start();\n    else", "    injector.setConfig(toCfg(settings));\n    if (next && next.shuffle !== undefined) lwShuffle(true);\n    if (settings.enabled)\n        injector.start();\n    else")
 rep("lwHydrate();\nfunction apply(next)", "lwHydrate();\n(function () { var w = (typeof window !== \"undefined\" ? window : globalThis); (w.setTimeout || setTimeout)(function () { if (_lwW.state === \"loading\") { try { injector.itemsChanged(); } catch (e) { } lwPing(); } }, 8200); })(); // no list after 8 s: go on without it\nfunction apply(next)")
 rep("engine v3.2.7", "engine v3.3.0")
 s = s.replace("bk: lwBakeKey()", "bk: lwBakeKey()")
-ui = open(__file__.replace("v330_engine.py", "v330_ui.js"), encoding="utf-8").read()
+ui = "".join(open(__file__.replace("v330_engine.py", f), encoding="utf-8").read() for f in ("v330_ui.js", "v330_notice.js"))
 rep("function Content() {\n", ui + "function Content() {\n")
 # Quick Access: status, the button, quick picks
 rep("""    const status = !t ? "No wallpaper baked yet — pick one in the Decky.wall gallery, then reload."
         : (t === "video" ? "🎬 Video" : "🌐 Web") + " wallpaper" + (_ap.title ? " · " + _ap.title : "");
-""", "    const [, bump] = SP_REACT.useState(0); SP_REACT.useEffect(function () { return lwSub(function () { bump(function (x) { return x + 1; }); }); }, []);\n")
+""", "    const [, bump] = SP_REACT.useState(0); SP_REACT.useEffect(function () { return lwSub(function () { bump(function (x) { return x + 1; }); }); }, []); SP_REACT.useEffect(function () { lwUpdateCheck(); }, []);\n")
 rep("""const t = PAYLOAD.type ? _ap.type : "";""", """const t = _ap.type || "";""")
 rep("""const _ap = (injector && injector.p && injector.p.type) ? injector.p : PAYLOAD;""", """const _ap = (injector && injector.p && injector.p.type) ? injector.p : PAYLOAD; /*LW330:libonly*/""")
-rep("""SP_JSX.jsx(DFL.Field, { label: "Active wallpaper", focusable: true, children: status }) }),""", """SP_JSX.jsx(DFL.Field, { label: "Now", focusable: true, description: lwStatus() }) }), ...lwQuick(),""")
+rep("""SP_JSX.jsx(DFL.Field, { label: "Active wallpaper", focusable: true, children: status }) }),""", """SP_JSX.jsx(DFL.Field, { label: "Now", focusable: true, description: lwStatus() }) }), ...lwUpdateRow(), ...lwQuick(),""")
+rep("""onChange: (v) => sync({ pauseInGame: v }) }) })] }));""", """onChange: (v) => sync({ pauseInGame: v }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Tell me about new versions", description: "Asks GitHub once a day when you open this panel. Never installs anything.", checked: s.updateCheck !== false, onChange: (v) => sync({ updateCheck: v }) }) })] }));""")
 # the old tile list (library copies only) gives way to the quick picks
 i = s.index('SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.Field, { label: "Pick wallpaper (beta)"')
 j = s.index('SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => { try { injector.resetAssign(); }')
@@ -152,7 +153,7 @@ rep('label: "Per-game (beta)", focusable: false', 'label: "Focused game", focusa
 rep(' + "   \\u00b7 lib " + ((injector.lib && injector.lib.length) || 0) })', ' })')
 # the page
 rep("var index = definePlugin(() => ({\n", """var index = definePlugin(() => { try { globalThis.__LW_PAGE = LwPicker; /* Steam keeps the first page component until it restarts: always hand over to the newest */ api.routerHook.addRoute(LW_ROUTE, function () { return SP_JSX.jsx(globalThis.__LW_PAGE, {}); }, { exact: true }); } catch (e) { console.error(LOG, "picker page", e); }
-  try { var _sys = window.SteamClient && SteamClient.System, _r = _sys && _sys.RegisterForOnResumeFromSuspend && _sys.RegisterForOnResumeFromSuspend(function () { try { if (settings.shuffle === "wake") lwShuffle(true); lwItemsLoad(); } catch (e) { } }); injector._offResume = function () { try { if (_r && _r.unregister) _r.unregister(); } catch (e) { } }; } catch (e) { }
+  try { var _sys = window.SteamClient && SteamClient.System, _r = _sys && _sys.RegisterForOnResumeFromSuspend && _sys.RegisterForOnResumeFromSuspend(function () { try { injector._fail = null; injector._hold = null; injector._curKey = null; if (settings.shuffle === "wake") lwShuffle(true); lwItemsLoad(); } catch (e) { } }); injector._offResume = function () { try { if (_r && _r.unregister) _r.unregister(); } catch (e) { } }; } catch (e) { }
   return ({
 """)
 rep("    onDismount() { try {", "    onDismount() { try { api.routerHook.removeRoute(LW_ROUTE); } catch (e) { } try { injector._offResume && injector._offResume(); } catch (e) { } try {")

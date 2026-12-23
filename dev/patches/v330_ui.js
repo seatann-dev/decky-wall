@@ -8,7 +8,7 @@ var LW_CSS = ".lwp-card{border-radius:6px;overflow:hidden;background:#1a232c;col
   + ".lwp-tag{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;flex-wrap:wrap}.lwp-tag span{background:rgba(0,0,0,.78);padding:1px 7px;border-radius:3px;font-size:12px;line-height:17px}.lwp-tag .lwp-on{background:#fff;color:#000;font-weight:700}"
   + ".lwp-bar .DialogButton{min-width:0;width:auto;padding:8px 14px}.lwp-bar .lwp-sel:not(.gpfocus){background:#dfe7ee!important;color:#0e141b!important}.lwp-hush img,.lwp-hush video{filter:blur(22px) saturate(.5);transform:scale(1.15)}";
 function lwSub(f) { _lwSubs.push(f); return function () { _lwSubs = _lwSubs.filter(function (x) { return x !== f; }); }; }
-function lwThumbUrl(id) { var it = _lwW.items[id]; return it && it.prev && _lwW.media ? "http://localhost:" + _lwW.media + "/t/" + id + "?v=" + it.added : ""; }
+function lwThumbUrl(id) { var it = _lwW.items[id]; return it && it.prev && _lwW.media ? _lwW.media + "/t/" + id + "?v=" + it.added : ""; }
 function lwToast(title, body) { try { api.toaster.toast({ title: title, body: body, duration: 3000 }); } catch (e) { } }
 function lwClose() { try { DFL.Navigation.CloseSideMenus(); } catch (e) { } }
 function lwOpen(target) {
@@ -30,7 +30,7 @@ function lwCurrent(target) { if (target !== "main") { var a = (injector.pg || {}
 function lwStatus() {
   var f = injector._fail, p = injector.p;
   if (!settings.enabled) return "Off";
-  if (f) return "\u201c" + (f.title || "This video") + "\u201d " + (f.again ? "didn\u2019t load. Trying again\u2026" : (f.code === 3 || f.code === 4 ? "can\u2019t play here: Steam can\u2019t read this video format." : "could not be loaded. Is its drive connected?") + " Steam\u2019s own art shows instead.");
+  if (f) return "\u201c" + (f.title || "This video") + "\u201d " + (f.again ? "didn\u2019t load. Trying again\u2026" : (f.code === 3 ? "can\u2019t play: Steam can\u2019t read this video." : "can\u2019t play. Its file may be missing, or in a format Steam can\u2019t read.")) + " Steam\u2019s own art shows instead.";
   var main = injector._homeId(), own = injector.pg && injector.focusAppId ? injector.pg[injector.focusAppId] : null, lost = [settings.perGame !== false && typeof own === "string" ? own : "", main].filter(function (i) { return i && !/^(default|home|baked|test|off)$/.test(i) && injector._resolve(i) === undefined; })[0];
   if (lost) return "\u201c" + (lwNameOf(lost) || lost) + "\u201d is gone from this device, so " + (injector.mounts.length ? "your main wallpaper" : "Steam\u2019s own art") + " shows instead.";
   if (!p || !p.type) return lwWait() ? "Looking for wallpapers\u2026" : (_lwW.state === "none" ? "Install the latest plugin zip to pick wallpapers here, or use the selector on the desktop." : ((main || injector.defOff) && settings.perGame !== false ? "This game shows Steam\u2019s own art." : "No wallpaper yet. Choose one below."));
@@ -47,7 +47,8 @@ function lwMenu(it, ev) {
   var M = DFL.MenuItem, own = lwCurrent(LWP.game || "-"), out = [];
   if (!it.no) out.push(J(M, { onSelected: function () { lwUse(it, "main"); }, children: "Use as main wallpaper" }));
   if (!it.no && LWP.game && settings.perGame !== false) out.push(J(M, { onSelected: function () { lwUse(it, LWP.game); }, children: "Use for " + LWP.gname }));
-  if (LWP.game && own && settings.perGame !== false) out.push(J(M, { onSelected: function () { injector.setAssign("default", LWP.game); lwPing(); }, children: "Clear the pick for " + LWP.gname }));
+  if (LWP.game && own !== "off" && settings.perGame !== false) out.push(J(M, { onSelected: function () { injector.setAssign("off", LWP.game); lwPing(); }, children: "Show " + LWP.gname + "\u2019s own art" }));
+  if (LWP.game && own && settings.perGame !== false) out.push(J(M, { onSelected: function () { injector.setAssign("default", LWP.game); lwPing(); }, children: "Back to the main wallpaper for " + LWP.gname }));
   out.push(J(M, { onSelected: function () { lwFav(it.id); }, children: _lwFav.indexOf(it.id) >= 0 ? "Remove from favourites" : "Add to favourites" }));
   if (it.type === "web") out.push(J(M, { onSelected: function () { LWP.prev = it.id; lwPing(); }, children: "Preview" }));
   if (it.type === "web" && it.opts) out.push(J(M, { onSelected: function () { lwOptions(it); }, children: "Wallpaper options\u2026" }));

@@ -80,8 +80,8 @@ class Serve(Base):
             try: return await asyncio.get_running_loop().run_in_executor(None, fn, srv["media"], srv["web"])
             finally: await self.M.servers_stop()
         self.M.scan_now(); return asyncio.run(go())
-    def get(self, port, path, method="GET", host=None, **h):
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request(method, path, headers={"Host": host or "localhost:%d" % port, **{k.replace("_", "-"): v for k, v in h.items()}})
+    def get(self, port, path, method="GET", host=None, key=True, **h):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request(method, "/" + self.M.KEY + path if key else path, headers={"Host": host or "localhost:%d" % port, **{k.replace("_", "-"): v for k, v in h.items()}})
         r = c.getresponse(); b = r.read(); c.close(); return r.status, dict((k.lower(), v) for k, v in r.getheaders()), b
     VID = "/i/100/clip%20%C3%A9.mp4"
     def test_video_whole_and_ranges(self):
@@ -97,7 +97,7 @@ class Serve(Base):
     def test_keep_alive(self):
         def f(m, w):
             c = http.client.HTTPConnection("127.0.0.1", m, timeout=5)
-            for _ in range(3): c.request("GET", self.VID, headers={"Range": "bytes=0-9"}); r = c.getresponse(); self.assertEqual((r.status, len(r.read())), (206, 10))
+            for _ in range(3): c.request("GET", "/" + self.M.KEY + self.VID, headers={"Range": "bytes=0-9"}); r = c.getresponse(); self.assertEqual((r.status, len(r.read())), (206, 10))
             c.close()
         self.run_with(f)
     def test_preview_is_a_still(self):
@@ -119,6 +119,10 @@ class Serve(Base):
             self.assertEqual(self.get(w, "/i/200/Img/A.PNG")[2], b"PNG"); self.assertEqual(self.get(w, "/i/200/img/a.png")[2], b"PNG", "Windows wallpapers mix upper and lower case")
             self.assertEqual(self.get(w, "/wp/900/index.html")[2], b"<html>baked</html>")
         self.run_with(f)
+    def test_nothing_answers_without_the_key(self):
+        def f(m, w):
+            for port, p in ((m, self.VID), (m, "/t/100"), (w, "/i/200/sub/index.html"), (w, "/wp/900/index.html"), (m, "/0" + self.M.KEY + self.VID), (m, "//" + self.VID)): self.assertEqual(self.get(port, p, key=False)[0], 404, p)
+        self.assertNotEqual(self.M.KEY, load().KEY); self.assertRegex(self.M.KEY, "^[0-9a-f]{18}$"); self.run_with(f)
     def test_other_hosts_methods_and_junk_are_refused(self):
         def f(m, w):
             self.assertEqual(self.get(m, self.VID, host="evil.example")[0], 403); self.assertEqual(self.get(m, self.VID, host="evil.example:%d" % m)[0], 403); self.assertEqual(self.get(m, self.VID, method="POST")[0], 405)
