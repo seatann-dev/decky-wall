@@ -44,11 +44,18 @@ with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
     for f in ("main.py", "web-shim.js", "plugin.json", "LICENSE"):
         add(f, open(src("plugin", f), "rb").read())
 
+# the Scene Converter (experimental): its own download, plain files and an installer
+cz = os.path.join(out, "decky-wall-scene-converter.zip"); CONV = os.path.join(HERE, "..", "converter")
+with zipfile.ZipFile(cz, "w", zipfile.ZIP_DEFLATED) as z:
+    for f in ("install.sh", "uninstall.sh", "scene_converter.py", "we_tex.py"):
+        zi = zipfile.ZipInfo("decky-wall-scene-converter/" + f, (2026, 1, 1, 0, 0, 0)); zi.external_attr = (0o755 if f.endswith(".sh") else 0o644) << 16; zi.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(zi, open(os.path.join(CONV, f), "rb").read())
+
 # self-check: every selector carries exactly this engine
 for n in files:
     h = open(os.path.join(out, n), encoding="utf-8").read()
     assert base64.b64decode(re.search(r'const TPL_B64="([^"]+)"', h).group(1)).decode("utf-8") == eng, n
 sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
 print("engine", hashlib.sha256(eng.encode()).hexdigest()[:8])
-for n in sorted(list(files) + [os.path.basename(zp)]):
+for n in sorted(list(files) + [os.path.basename(zp), os.path.basename(cz)]):
     print(sha(os.path.join(out, n)), n)

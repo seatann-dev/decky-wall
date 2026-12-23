@@ -7,6 +7,7 @@
   - Pick for your main wallpaper, or for the game you had highlighted.
   - Web wallpapers' own options (colours, sliders, switches) can be changed right there.
   - Finds every Steam library, SD cards included. Your own MP4 and WebM files work too, without Wallpaper Engine: put them in `~/Videos/Decky.wall`, or add a folder.
+- **The Scene Converter is here (experimental, a separate download).** It turns the scenes you subscribe to into looping videos on your own device, with your own Wallpaper Engine, and they show up under **Scenes** in Game Mode. About 2 minutes each; some scenes fail. See [Scene wallpapers](./README.md#scene-wallpapers).
 - **Updates no longer wipe your wallpapers.** Nothing is copied into the plugin any more. Per-game picks and the Home default you already have keep working after this update, straight from the Workshop.
 - **Shuffle:** a different main wallpaper every day, or each time the device wakes. Your own choice stays saved underneath.
 - **Web wallpapers are fenced off.** They now play from an address of their own, so a wallpaper's page can't reach Decky, your other files or your videos. That includes ones baked earlier.

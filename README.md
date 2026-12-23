@@ -114,8 +114,24 @@ Everything below is in **⋯ Quick Access → Live Wallpaper**. Nothing needs a 
 
 Scene wallpapers use Wallpaper Engine's own renderer, which can't run inside Steam. So Decky.wall plays a **looping video recording** of the scene instead.
 
-1. Put the converted videos in `~/Videos/Decky.wall scenes`: one folder per scene, named after its Workshop ID, with the video and a `project.json` of type `video`.
-2. They show up in Game Mode under **Scenes**, with the scene's own name and picture. A scene without a video says *Needs converting*.
+**The Scene Converter (experimental)** makes those videos on your own device:
+
+1. In Desktop Mode, download [`decky-wall-scene-converter.zip`](../../releases/latest/download/decky-wall-scene-converter.zip), extract it, and run `install.sh` in it (right-click → *Run in Konsole*, or `sh install.sh`). No sudo.
+2. With Steam running, open **Decky.wall Scene Converter (experimental)** from the app menu. It converts every scene you subscribe to that has no video yet, about 2 minutes each, and says what worked.
+3. In Game Mode: **Choose wallpaper → Scenes**.
+
+<details>
+<summary>What to expect</summary>
+
+- It runs **your own Wallpaper Engine** under Valve's Proton, on a hidden screen: no window, no sound. It uses a private copy, so your Wallpaper Engine and its settings stay as they are. Nothing is downloaded or uploaded.
+- It needs Wallpaper Engine, **Proton 11.0** or 10.0 (Steam → Library → Tools), `gamescope`, `Xwayland` and `ffmpeg` with H.264. Bazzite has the last three. **Tested only on Bazzite, on an AMD handheld.** SteamOS may lack `ffmpeg`; the converter says what is missing.
+- Steam shows you playing Wallpaper Engine while it works, and counts the time.
+- Some scenes fail. They are listed, and tried again next time. Clocks, music bars and other live parts are hidden where the scene has a switch for them, because a video can't be live.
+- Videos are 1920×1080, 18 seconds, looped with a soft fade. They go to `~/Videos/Decky.wall scenes`, one folder per scene.
+- To remove it: `sh ~/.local/share/decky-wall-converter/app/uninstall.sh`. Your videos stay.
+</details>
+
+Already have videos of scenes? Put each in `~/Videos/Decky.wall scenes/<Workshop ID>/`, with a `project.json` of type `video`. A scene without a video says *Needs converting*.
 
 A converted scene is a normal video to the plugin. It keeps the scene's Workshop ID, so per-game picks work the same way.
 
@@ -165,6 +181,7 @@ Decky.wall has no accounts, no tracking and no analytics. Your wallpapers never 
 |---|---|---|---|
 | **Wallpaper folders** (read) | The plugin lists your Workshop wallpapers (every Steam library), `~/Videos/Decky.wall`, `~/Videos/Decky.wall scenes` and folders you add, and plays them from where they are. It never changes, moves or copies them | When you install the plugin; other folders when you add them | Remove an added folder under **Own videos** |
 | **Two local addresses** (`127.0.0.1`, ports 41430 and 41431 or any free ones) | How Steam's own screen gets the files. Read-only, reachable only from this device, and every address holds a random key that changes at each start. Web wallpapers use a separate one, so they can reach neither Decky nor your videos | When you install the plugin | Uninstall it in Decky |
+| **Scene Converter** (separate, optional) | Runs a private copy of your Wallpaper Engine in `~/.local/share/decky-wall-converter` to record scenes, and writes videos to `~/Videos/Decky.wall scenes`. It never writes into Wallpaper Engine, the Workshop or a Steam folder | When you install and open it | Don't install it |
 | **Wallpaper Engine folder** in the selector (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** (on Linux the selector reads it through the plugin folder instead) | Yes, but then the selector can't bake |
 | **Plugin folder** (read + write) | Copy the wallpaper in and write `dist/index.js` (the old one is kept as `index.js.bak`) | When you click **Plugin folder…** | Yes, but then **Use this** and **＋ Library** can't install |
 | **Converted scenes folder** (read) | Find converted scene videos by Workshop ID | When you click **Converted scenes folder…** in the Scene tab | Yes: scenes stay *Not converted yet* |

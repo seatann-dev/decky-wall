@@ -8,6 +8,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
 | `src/selector-full.html` | The full-page selector → `video-wallpaper-selector.html` + `live-wallpaper-selector.html` |
 | `src/selector-showcase.html` | The showcase selector → `index.html` + `docs/index.html` |
 | `src/plugin/` | `main.py`, `web-shim.js`, `plugin.json`, `package.json`, `LICENSE` |
+| `../converter/` | The Scene Converter (experimental): `scene_converter.py`, `we_tex.py`, the installer |
 | `build.py VERSION OUT` | Writes the 4 selectors (engine embedded, `LWV` set) and `Live-Wallpaper-vVERSION.zip`. It checks every selector carries the exact engine. |
 | `patches/` | The scripted edits per version (each edit must match exactly once) |
 | `archive/` | The previous sources (v3.2.5) |
@@ -42,6 +43,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | v327wp | 57 |
   | mirror (Python, plugin backend) | 11 |
   | serve (Python, plugin backend: list, file servers, stills, options, settings recovery) | 26 |
+  | converter (Python: packages, video layers, finding Steam's things, output; needs ffmpeg) | 12 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
 - **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.
