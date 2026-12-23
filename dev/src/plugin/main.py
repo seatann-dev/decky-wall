@@ -1,7 +1,10 @@
-import os, json, re, asyncio
+import os, json, re, asyncio, hashlib, time
+from urllib.parse import unquote
 
-# Live Wallpaper backend: persists the QAM settings / per-game / Home default blob, and shares the
-# Wallpaper Engine Workshop folder with the selector page (see mirror_sync).
+# Live Wallpaper backend. Three jobs:
+#  1. keeps the Quick Access settings, per-game picks and Home default (settings.json);
+#  2. lists the wallpapers on this device and serves them, read-only, to Steam on 127.0.0.1 (see "Wallpapers");
+#  3. shares the Workshop folder with the selector page on Linux (see mirror_sync).
 # Note (Decky on this device): inside Plugin methods `self` is the CLASS, so all helpers
 # are module-level functions; never call self.helper().
 
@@ -72,7 +75,8 @@ def mirror_sync(sources, dest):
             if owner.setdefault(item, src) != src:
                 continue  # the same item in two libraries: the first library wins
             want.setdefault(rel, (src, path))
-    res = {"sources": len(sources), "linked": 0, "kept": 0, "removed": 0, "errors": 0}
+    res = {"sources": len(sources), "linked": 0, "kept": 0, "removed": 0, "errors": 0, "other_drive": 0}
+    drive = os.stat(dest).st_dev
     for rel, (src, path) in sorted(want.items()):
         t = os.path.join(dest, rel)
         if not os.path.realpath(os.path.dirname(t)).startswith(real):
@@ -80,6 +84,9 @@ def mirror_sync(sources, dest):
             continue
         try:
             st = os.stat(path, follow_symlinks=False)
+            if st.st_dev != drive:
+                res["other_drive"] += 1  # an SD card can't be hard-linked: don't try again every few minutes
+                continue
             if os.path.lexists(t):
                 tt = os.stat(t, follow_symlinks=False)
                 if (tt.st_ino, tt.st_dev) == (st.st_ino, st.st_dev):
@@ -132,6 +139,469 @@ async def _mirror_loop():
             pass
         await asyncio.sleep(MIRROR_EVERY)
 
+
+# ---- Wallpapers: the list, and two read-only file servers -------------------------------------------------------
+# Steam's UI plays a wallpaper from http://localhost:<port>/i/<id>/<file>. Nothing is copied: files are read where
+# Steam or the user keeps them. Two ports, so a web wallpaper (someone else's web page) shares an address neither with
+# Decky, which hands its access key to any page on its own address, nor with the user's own videos.
+PORTS = {"media": 41430, "web": 41431}  # preferred; any free port if taken
+PLAYS = (".mp4", ".webm", ".m4v", ".mov")
+VIDEO = PLAYS + (".avi", ".wmv", ".mkv", ".mpg", ".mpeg")
+MIME = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm", ".ogv": "video/ogg", ".gif": "image/gif",
+        ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".avif": "image/avif", ".bmp": "image/bmp",
+        ".ico": "image/x-icon", ".svg": "image/svg+xml", ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+        ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".wasm": "application/wasm",
+        ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".flac": "audio/flac",
+        ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf"}
+ID_OK = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+CHUNK = 256 * 1024
+_items, _servers, _conns = {}, {}, set()
+
+
+def _inside(root, rel):
+    """The real path of root/rel when it is a regular file inside root, else None. Links are followed first."""
+    if "\0" in rel:
+        return None
+    base = os.path.realpath(root)
+    p = os.path.realpath(os.path.join(base, rel))
+    return p if p.startswith(base + os.sep) and os.path.isfile(p) else None
+
+
+def _find(root, rel):
+    """_inside, or the same path in another letter case: Windows wallpapers mix upper and lower case."""
+    p = _inside(root, rel)
+    if p:
+        return p
+    cur = ""
+    for part in rel.split("/"):
+        if part in ("", ".", ".."):
+            return None
+        try:
+            names = os.listdir(os.path.join(root, cur))
+        except OSError:
+            return None
+        hit = part if part in names else next((n for n in names if n.lower() == part.lower()), None)
+        if hit is None:
+            return None
+        cur = os.path.join(cur, hit)
+    return _inside(root, cur)
+
+
+def _project(folder):
+    try:
+        p = os.path.join(folder, "project.json")
+        if os.path.getsize(p) > 4 * 1024 * 1024:
+            return None
+        with open(p, encoding="utf-8-sig", errors="replace") as f:
+            j = json.load(f)
+        return j if isinstance(j, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _added(path):
+    try:
+        return int(os.stat(path).st_mtime)
+    except OSError:
+        return 0
+
+
+def _make(iid, folder, j, src):
+    """One wallpaper from a folder with a project.json, or None when there is nothing usable in it."""
+    kind = str(j.get("type") or "").lower()
+    rel = str(j.get("file") or "").replace("\\", "/").lstrip("/")
+    if kind not in ("video", "web", "scene"):
+        return None
+    if kind != "scene" and not (rel and _inside(folder, rel)):
+        return None
+    prev = str(j.get("preview") or "")
+    if not (prev and _inside(folder, prev)):
+        prev = next((n for n in ("preview.jpg", "preview.gif", "preview.png") if _inside(folder, n)), "")
+    props = (j.get("general") or {}).get("properties") if isinstance(j.get("general"), dict) else None
+    it = {"id": iid, "name": str(j.get("title") or iid)[:200], "type": kind, "file": rel, "prev": prev, "added": _added(folder), "src": src,
+          "root": folder, "opts": len(props) if kind == "web" and isinstance(props, dict) else 0,
+          "adult": str(j.get("contentrating") or "").lower() in ("questionable", "mature")}
+    if kind == "scene":
+        it["no"] = "scene"
+    elif kind == "video":
+        it["mb"] = round(os.path.getsize(_inside(folder, rel)) / 1048576, 1)
+        if not rel.lower().endswith(PLAYS):
+            it["no"] = "format"
+    return it
+
+
+def scan(workshops, folders):
+    """Every wallpaper on this device as ({id: item}, problems). The first library that has an item wins."""
+    out, bad = {}, 0
+    for w in workshops:
+        try:
+            names = sorted(os.listdir(w))
+        except OSError:
+            continue
+        for n in names:
+            if n in out or not n.isdigit():
+                continue
+            j = _project(os.path.join(w, n))
+            it = _make(n, os.path.join(w, n), j, "workshop") if j else None
+            if it:
+                out[n] = it
+            else:
+                bad += 1
+    for f in folders:
+        try:
+            names = sorted(n for n in os.listdir(f) if not n.startswith("."))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(f, n)
+            own = "own-" + hashlib.sha1(os.path.realpath(p).encode("utf-8", "surrogateescape")).hexdigest()[:16]
+            if os.path.isdir(p):
+                j = _project(p)
+                if not j or str(j.get("type") or "").lower() != "video":
+                    continue
+                iid = n if n.isdigit() else own
+                it = _make(iid, p, j, "folder")
+                was = out.get(iid)
+                if it and (not was or was["type"] == "scene"):
+                    if was:  # a scene the user subscribes to, now with a converted video
+                        it.update(name=was["name"], scene=True, src="workshop")
+                    out[iid] = it
+            elif n.lower().endswith(VIDEO) and _inside(f, n):
+                out.setdefault(own, {"id": own, "name": os.path.splitext(n)[0][:200], "type": "video", "file": n, "prev": "", "added": _added(p), "src": "folder", "root": f,
+                                     "opts": 0, "mb": round(os.path.getsize(p) / 1048576, 1), **({} if n.lower().endswith(PLAYS) else {"no": "format"})})
+    return out, bad
+
+
+def _data(name):
+    return os.path.join(os.path.dirname(_file()), name)
+
+
+def _load_json(name, kind):
+    try:
+        with open(_data(name), encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, kind) else kind()
+    except (OSError, ValueError):
+        return kind()
+
+
+def _save_json(name, v):
+    p = _data(name)
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(v, f)
+    os.replace(p + ".tmp", p)
+
+
+def video_folders(home):
+    """Folders with the user's own videos and converted scenes; the picker can add more."""
+    base = [os.path.join(home, "Videos", "Decky.wall"), os.path.join(home, "Videos", "Decky.wall scenes")]
+    out = []
+    for f in base + [x for x in _load_json("folders.json", list) if isinstance(x, str)]:
+        r = os.path.realpath(f)
+        if r not in out and os.path.isdir(r):
+            out.append(r)
+    return out
+
+
+def folder_change(path, add):
+    if not isinstance(path, str) or not os.path.isabs(path):
+        return {"ok": False, "error": "Not a folder path."}
+    r = os.path.realpath(path)
+    have = [x for x in _load_json("folders.json", list) if isinstance(x, str)]
+    if add:
+        if not os.path.isdir(r):
+            return {"ok": False, "error": "That folder does not exist."}
+        if len(have) >= 20:
+            return {"ok": False, "error": "20 folders at most. Remove one first."}
+        have = [x for x in have if x != r] + [r]
+    else:
+        have = [x for x in have if x != r]
+    _save_json("folders.json", have)
+    return {"ok": True}
+
+
+def scan_now():
+    global _items
+    _items, bad = scan(we_sources(_home()), video_folders(_home()))
+    return bad
+
+
+def _opt_stamp(iid, opts):
+    return hashlib.sha1(json.dumps(opts.get(iid) or {}, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def listing():
+    """What the frontend may know about each wallpaper: never a path on disk."""
+    opts = _load_json("web-options.json", dict)
+    items = []
+    for it in _items.values():
+        o = {k: v for k, v in it.items() if k != "root"}
+        o["prev"] = bool(it["prev"])
+        if it["type"] == "web":
+            o["ov"] = _opt_stamp(it["id"], opts)
+        items.append(o)
+    extra = [x for x in _load_json("folders.json", list) if isinstance(x, str)]
+    return {"items": items, "folders": [{"path": f, "added": f in extra} for f in video_folders(_home())]}
+
+
+def _props(it):
+    j = _project(it["root"]) or {}
+    g = j.get("general") if isinstance(j.get("general"), dict) else {}
+    p = g.get("properties") if isinstance(g.get("properties"), dict) else {}
+    loc = g.get("localization") if isinstance(g.get("localization"), dict) else {}
+    words = loc.get("en-us") if isinstance(loc.get("en-us"), dict) else {}
+    return {k: v for k, v in p.items() if isinstance(v, dict)}, words
+
+
+def _label(text, key, words):
+    t = str(text or key)
+    t = str(words.get(t, t))
+    if t.startswith("ui_"):
+        t = re.sub(r"^ui_(browse_properties_)?", "", t).replace("_", " ").capitalize()
+    t = re.sub(r"<[^>]*>", "", t)
+    return re.sub(r"\s+", " ", t).strip()[:120] or key
+
+
+def web_options(iid):
+    """The adjustable settings of a web wallpaper, with the user's own values."""
+    it = _items.get(iid)
+    if not it or it["type"] != "web":
+        return {"options": []}
+    props, words = _props(it)
+    mine = _load_json("web-options.json", dict).get(iid) or {}
+    out = []
+    for k, v in sorted(props.items(), key=lambda kv: kv[1].get("order") if isinstance(kv[1].get("order"), (int, float)) else 0):
+        t = {"color": "color", "bool": "bool", "boolean": "bool", "slider": "slider", "combo": "combo", "combolist": "combo", "textinput": "text"}.get(str(v.get("type") or "").lower())
+        if not t:
+            continue  # files, groups and captions ("text") have nothing to set here
+        o = {"key": k, "text": _label(v.get("text"), k, words), "type": t, "value": mine.get(k, v.get("value")), "default": v.get("value")}
+        if t == "slider":
+            o.update(min=v.get("min", 0), max=v.get("max", 100), step=v.get("step") or (0.1 if v.get("fraction") else 1))
+        if t == "combo":
+            o["options"] = [{"label": _label(x.get("label"), str(x.get("value")), words), "value": x.get("value")} for x in v.get("options") or [] if isinstance(x, dict)]
+        out.append(o)
+    return {"options": out}
+
+
+def web_options_save(iid, values):
+    it = _items.get(iid)
+    if not it or it["type"] != "web":
+        return False
+    allo = _load_json("web-options.json", dict)
+    if values is None:
+        allo.pop(iid, None)
+    else:
+        props, _ = _props(it)
+        allo[iid] = {k: v for k, v in values.items() if k in props and isinstance(v, (str, int, float, bool)) and len(str(v)) < 4000}
+    _save_json("web-options.json", allo)
+    return True
+
+
+def _js(v):
+    return json.dumps(v).replace("<", "\\u003c")
+
+
+def web_page(iid):
+    """The wallpaper's page with the helper script (web-shim.js) added first, as the selector does when it bakes."""
+    it = _items[iid]
+    with open(_inside(it["root"], it["file"]), "rb") as f:
+        html = f.read().decode("utf-8", "surrogateescape")
+    with open(os.path.join(_plugin_dir(), "web-shim.js"), encoding="utf-8") as f:
+        shim = f.read()
+    props, _ = _props(it)
+    mine = _load_json("web-options.json", dict).get(iid) or {}
+    snap = {k: {"value": mine.get(k, v.get("value")), **({"text": v["text"]} if v.get("text") is not None else {})} for k, v in props.items()}
+    cfg = {"fakeAudio": False, "fakeMouse": False, "padMouse": False, "debug": False, "bgm": False}
+    tag = "<script>" + shim.replace("__SNAPSHOT__", _js(snap), 1).replace("__CFG__", _js(cfg), 1) + "</script>"
+    m = re.search(r"<head(?:\s[^>]*)?>", html, re.I) or re.search(r"<!doctype[^>]*>", html, re.I)
+    at = m.end() if m else 0
+    return (html[:at] + tag + html[at:]).encode("utf-8", "surrogateescape")
+
+
+def gif_still(b):
+    """One frame of a GIF as a GIF of its own, so a page of previews doesn't animate; anything else unchanged.
+
+    The first frame, unless it is nearly empty (many previews fade in from black: it packs to a fraction of the
+    others). Then the first full frame with a real picture in it, drawn without needing the ones before it.
+    """
+    try:
+        if b[:6] not in (b"GIF87a", b"GIF89a"):
+            return b
+        i = 13 + (3 * 2 ** ((b[10] & 7) + 1) if b[10] & 0x80 else 0)
+        head, ext, clear, frames = b[:i], b"", False, []
+
+        def blocks(k):
+            while b[k]:
+                k += b[k] + 1
+            return k + 1
+        while b[i] != 0x3B:
+            if b[i] == 0x21:
+                e = blocks(i + 2)
+                if b[i + 1] == 0xF9:
+                    ext, clear = b[i:e], bool(b[i + 3] & 1)
+            elif b[i] == 0x2C:
+                e = blocks(i + 10 + (3 * 2 ** ((b[i + 9] & 7) + 1) if b[i + 9] & 0x80 else 0) + 1)
+                if e > len(b):
+                    return b
+                frames.append((e - i, b[i + 5:i + 9] == b[6:10], clear, ext, i, e))
+                ext, clear = b"", False
+            else:
+                return b
+            i = e
+        most = max(f[0] for f in frames)
+        best = frames[0]
+        if best[0] < most * 0.35:
+            rich = [f for f in frames if f[1] and f[0] >= most * 0.6]
+            best = next((f for f in rich if not f[2]), rich[0] if rich else best)
+        return head + best[3] + b[best[4]:best[5]] + b"\x3b"
+    except (IndexError, ValueError):
+        return b
+
+
+def _route(kind, path):
+    """(file path, None) or (None, bytes+type) for a request path, or None. Each port answers only for its own kind."""
+    parts = unquote(path.split("?")[0].split("#")[0], errors="replace").split("/")
+    if len(parts) < 3 or parts[0] != "":
+        return None
+    what, iid, rel = parts[1], parts[2], "/".join(parts[3:])
+    if what == "wp":  # web wallpapers baked by the selector: dist/wp/<folder>/...
+        if kind != "web" or not ID_OK.match(iid) or not rel:
+            return None
+        p = _find(os.path.join(_plugin_dir(), "dist", "wp", iid), rel)
+        return (p, None) if p else None
+    if not _items:
+        scan_now()  # the backend just restarted and Steam is still asking for what it was playing
+    it = _items.get(iid)
+    if not it:
+        return None
+    if what == "t" and kind == "media" and it["prev"] and not rel:
+        p = _inside(it["root"], it["prev"])
+        if not p or os.path.getsize(p) > 32 * 1024 * 1024:
+            return None
+        if not p.lower().endswith(".gif"):
+            return p, None
+        with open(p, "rb") as f:
+            return None, (gif_still(f.read()), "image/gif")
+    if what != "i" or it["type"] != ("video" if kind == "media" else "web"):
+        return None
+    if rel == it["file"]:
+        if kind == "web":
+            return None, (web_page(iid), MIME[".html"])
+        p = _inside(it["root"], rel)
+        return (p, None) if p else None
+    p = _find(it["root"], rel) if kind == "web" else None
+    return (p, None) if p else None
+
+
+async def _reply(w, status, headers, body=b""):
+    text = {200: "OK", 206: "Partial Content", 304: "Not Modified", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 416: "Range Not Satisfiable"}[status]
+    head = "HTTP/1.1 %d %s\r\n" % (status, text) + "".join("%s: %s\r\n" % kv for kv in headers) + "\r\n"
+    w.write(head.encode("latin-1") + body)
+    await w.drain()
+
+
+async def _answer(kind, port, w, method, path, h):
+    loop = asyncio.get_running_loop()
+    base = [("Cache-Control", "no-cache"), ("X-Content-Type-Options", "nosniff")]
+    if h.get("host") not in ("localhost:%d" % port, "127.0.0.1:%d" % port):  # a web site that points its own name here
+        return await _reply(w, 403, base + [("Content-Length", "0")])
+    if method not in ("GET", "HEAD"):
+        return await _reply(w, 405, base + [("Content-Length", "0")])
+    try:
+        r = await loop.run_in_executor(None, _route, kind, path)
+    except (OSError, ValueError, KeyError, TypeError):
+        r = None
+    if not r:
+        return await _reply(w, 404, base + [("Content-Length", "0")])
+    p, made = r
+    if made:
+        return await _reply(w, 200, base + [("Content-Type", made[1]), ("Content-Length", str(len(made[0])))], b"" if method == "HEAD" else made[0])
+    f = await loop.run_in_executor(None, open, p, "rb")
+    try:
+        st = os.fstat(f.fileno())
+        n = st.st_size
+        tag = '"%x-%x"' % (n, st.st_mtime_ns)
+        base += [("Content-Type", MIME.get(os.path.splitext(p)[1].lower(), "application/octet-stream")), ("Accept-Ranges", "bytes"), ("ETag", tag)]
+        if h.get("if-none-match") == tag:
+            return await _reply(w, 304, base)
+        a, e, status = 0, n, 200
+        m = re.match(r"^bytes=(\d*)-(\d*)$", h.get("range", ""))
+        if m and (m.group(1) or m.group(2)) and h.get("if-range", tag) == tag:
+            if m.group(1):
+                a, e = int(m.group(1)), min(int(m.group(2)) + 1, n) if m.group(2) else n
+            else:
+                a = max(0, n - int(m.group(2)))
+            if a >= n or a >= e:
+                return await _reply(w, 416, base + [("Content-Range", "bytes */%d" % n), ("Content-Length", "0")])
+            status = 206
+            base.append(("Content-Range", "bytes %d-%d/%d" % (a, e - 1, n)))
+        await _reply(w, status, base + [("Content-Length", str(e - a))])
+        if method == "GET":
+            f.seek(a)
+            while a < e:
+                b = await loop.run_in_executor(None, f.read, min(CHUNK, e - a))
+                if not b:
+                    raise ConnectionError("file got shorter")
+                a += len(b)
+                w.write(b)
+                await w.drain()
+    finally:
+        f.close()
+
+
+def _client(kind):
+    async def go(r, w):
+        if len(_conns) >= 96:
+            w.close()
+            return
+        _conns.add(w)
+        try:
+            port = w.get_extra_info("sockname")[1]
+            while True:
+                head = await asyncio.wait_for(r.readuntil(b"\r\n\r\n"), 60)
+                lines = head.decode("latin-1").split("\r\n")
+                req = lines[0].split(" ")
+                if len(req) != 3:
+                    break
+                h = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in lines[1:] if x)}
+                await _answer(kind, port, w, req[0], req[1], h)
+                if h.get("connection", "").lower() == "close" or req[0] not in ("GET", "HEAD"):
+                    break
+        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, asyncio.TimeoutError, OSError):
+            pass
+        finally:
+            _conns.discard(w)
+            w.close()
+    return go
+
+
+async def servers_start():
+    for kind in ("media", "web"):
+        if kind in _servers:
+            continue
+        for port in (PORTS[kind], 0):
+            try:
+                _servers[kind] = await asyncio.start_server(_client(kind), "127.0.0.1", port, limit=32 * 1024)
+                break
+            except OSError:
+                continue
+    return ports()
+
+
+def ports():
+    return {k: (_servers[k].sockets[0].getsockname()[1] if k in _servers and _servers[k].sockets else 0) for k in ("media", "web")}
+
+
+async def servers_stop():
+    for s in list(_servers.values()):
+        s.close()
+    _servers.clear()
+    for w in list(_conns):
+        w.close()
+
+
+# ---- Settings ---------------------------------------------------------------------------------------------------
 def _file():
     base = os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.path.expanduser("~/homebrew/data/Live Wallpaper")
     os.makedirs(base, exist_ok=True)  # raise if impossible: never silently fall back elsewhere
@@ -141,16 +611,46 @@ def _read():
     p = _file()
     if not os.path.exists(p):
         return "{}"          # first run: nothing saved yet (safe to start saving)
-    with open(p) as f:       # any OTHER failure raises -> the frontend retries and keeps
-        text = f.read()      # saving blocked, so a bad read can never wipe the file
-    return text if text.strip() else "{}"
+    with open(p, encoding="utf-8", errors="replace") as f:  # any OTHER failure raises -> the frontend retries and keeps
+        text = f.read()                                     # saving blocked, so a bad read can never wipe the file
+    if not text.strip():
+        return "{}"
+    if _good(text):
+        return text
+    # Damaged (a crash or a full disk while an old version saved): set it aside, never delete it, and go on with the
+    # last good copy. Before v3.3.0 nothing could be saved again until the user removed the file.
+    aside = _data("settings.broken-%d.json" % time.time_ns())
+    os.replace(p, aside)
+    try:
+        with open(p + ".bak", encoding="utf-8") as f:
+            text = f.read()
+        if _good(text):
+            return text
+    except OSError:
+        pass
+    return "{}"
+
+def _good(text):
+    try:
+        return isinstance(json.loads(text), dict)
+    except ValueError:
+        return False
 
 def _write(text):
     p = _file(); tmp = p + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
+    try:
+        with open(p, encoding="utf-8") as f:
+            old = f.read()
+        if old != text and _good(old):  # keep the last good copy next to it
+            with open(p + ".bak.tmp", "w", encoding="utf-8") as f:
+                f.write(old)
+            os.replace(p + ".bak.tmp", p + ".bak")
+    except (OSError, ValueError):
+        pass
     os.replace(tmp, p)
     return True
 
@@ -166,7 +666,36 @@ def _log_write(p, text):
 class Plugin:
     async def _main(self):
         global _mirror_task
+        try:
+            await servers_start()
+        except Exception:
+            pass  # the list says so (ports 0); settings and the rest keep working
         _mirror_task = asyncio.get_running_loop().create_task(_mirror_loop())
+
+    async def wallpapers(self, *args):
+        """Everything the Game Mode picker can offer, read fresh from disk, and the two ports it plays from."""
+        try:
+            loop = asyncio.get_running_loop()
+            await servers_start()
+            bad = await loop.run_in_executor(None, scan_now)
+            return {"ok": True, **ports(), **(await loop.run_in_executor(None, listing)), "skipped": bad}
+        except Exception as e:
+            return {"ok": False, "error": str(e)[:300]}
+
+    async def wallpaper_options(self, iid=None, *args):
+        return await asyncio.get_running_loop().run_in_executor(None, web_options, str(iid))
+
+    async def wallpaper_options_save(self, iid=None, values=None, *args):
+        try:
+            return await asyncio.get_running_loop().run_in_executor(None, web_options_save, str(iid), values if isinstance(values, dict) else None)
+        except Exception:
+            return False
+
+    async def wallpaper_folder(self, path=None, add=True, *args):
+        try:
+            return await asyncio.get_running_loop().run_in_executor(None, folder_change, path, bool(add))
+        except Exception as e:
+            return {"ok": False, "error": str(e)[:300]}
 
     async def settings_load(self, *args):
         return _read()
@@ -206,3 +735,4 @@ class Plugin:
         if _mirror_task:
             _mirror_task.cancel()
             _mirror_task = None
+        await servers_stop()

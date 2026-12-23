@@ -3,7 +3,9 @@
 #   src/engine.js              = the plugin's dist/index.js (unbaked: keeps __LW_HEAD__ / __LW_MEDIA__)
 #   src/selector-full.html     -> video-wallpaper-selector.html + live-wallpaper-selector.html (byte-identical)
 #   src/selector-showcase.html -> index.html + docs/index.html (byte-identical)
-#   src/plugin/                = main.py, plugin.json, package.json, LICENSE
+#   src/plugin/                = main.py, web-shim.js, plugin.json, package.json, LICENSE
+#   web-shim.js is the one source of the web wallpaper helper: it ships in the zip (the backend adds it while serving)
+#   and is embedded in both selectors (WFS_SHIM_B64).
 # Every selector gets TPL_B64 = base64(engine) and LWV = VERSION. The engine must already say "engine vVERSION".
 import base64, hashlib, json, os, re, sys, zipfile
 
@@ -14,10 +16,12 @@ eng = open(src("engine.js"), encoding="utf-8").read()
 assert "__LW_HEAD__" in eng and "__LW_MEDIA__" in eng, "engine must be unbaked"
 assert "engine v" + ver in eng, "set the log header version in src/engine.js to v" + ver
 b64 = base64.b64encode(eng.encode("utf-8")).decode()
+shim64 = base64.b64encode(open(src("plugin", "web-shim.js"), "rb").read()).decode()
 
 def selector(name):
     h = open(src(name), encoding="utf-8").read()
     h, n = re.subn(r'const TPL_B64="[^"]+"', lambda m: 'const TPL_B64="' + b64 + '"', h); assert n == 1, (name, "TPL_B64", n)
+    h, n = re.subn(r'WFS_SHIM_B64="[^"]+"', lambda m: 'WFS_SHIM_B64="' + shim64 + '"', h); assert n == 1, (name, "WFS_SHIM_B64", n)
     h, n = re.subn(r"LWV='[0-9][^']*'", "LWV='" + ver + "'", h); assert n == 1, (name, "LWV", n)
     return h
 
@@ -36,7 +40,7 @@ with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(zi, data)
     add("dist/index.js", eng.encode("utf-8"))
     add("package.json", (json.dumps(pkg, indent=2) + "\n").encode())
-    for f in ("main.py", "plugin.json", "LICENSE"):
+    for f in ("main.py", "web-shim.js", "plugin.json", "LICENSE"):
         add(f, open(src("plugin", f), "rb").read())
 
 # self-check: every selector carries exactly this engine
