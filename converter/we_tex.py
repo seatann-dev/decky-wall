@@ -7,7 +7,11 @@ Reads the Workshop's scene.pkg, writes a new one elsewhere. Standard library and
 """
 import json, os, shutil, struct, subprocess, tempfile
 
-SHEET, FPS, MAX_SECONDS, MAX_BYTES = 8192, 30, 60, 3 * 1024 ** 3
+SHEET, FPS, MAX_SECONDS, MAX_BYTES = 8192, 30, 60, 3 * 1024 ** 3  # MAX_BYTES: all layers of a scene together
+
+
+class Unusable(ValueError):
+    """The scene can't be prepared; the text is for the user."""
 
 
 def read_pkg(path):
@@ -54,20 +58,20 @@ def lz4_store(b):
     return b"\xf0" + b"\xff" * (n // 255) + bytes([n % 255]) + b
 
 
-def frame_size(w, h, seconds):
+def frame_size(w, h, seconds, limit=MAX_BYTES):
     """Fits 1920x1080 (what gets recorded) and the memory limit, in whole 4x4 blocks."""
     k = min(1.0, 1920 / w, 1080 / h)
-    if w * k * h * k / 2 * seconds * FPS > MAX_BYTES:
-        k *= (MAX_BYTES / (w * k * h * k / 2 * seconds * FPS)) ** 0.5
+    if w * k * h * k / 2 * seconds * FPS > limit:
+        k *= (limit / (w * k * h * k / 2 * seconds * FPS)) ** 0.5
     return max(4, int(w * k + 2) // 4 * 4), max(4, int(h * k + 2) // 4 * 4)
 
 
-def sheet_texture(mp4, unknown, out):
+def sheet_texture(mp4, unknown, out, limit=MAX_BYTES):
     """Write the animated texture for a video file to `out`; returns (frames, width, height)."""
     q = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", mp4], capture_output=True, text=True, check=True)
     q = json.loads(q.stdout); s = q["streams"][0]
     seconds = min(MAX_SECONDS, float(q.get("format", {}).get("duration") or MAX_SECONDS) + 0.1)
-    w, h = frame_size(int(s["width"]), int(s["height"]), seconds)
+    w, h = frame_size(int(s["width"]), int(s["height"]), seconds, limit)
     # HAP 1 is raw DXT1 behind a small header per frame: the only DXT1 encoder ffmpeg has
     p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-nostdin", "-i", mp4, "-map", "0:v:0", "-t", str(MAX_SECONDS), "-vf", f"fps={FPS},scale={w}:{h}:flags=lanczos,format=rgba",
                           "-c:v", "hap", "-format", "hap", "-compressor", "none", "-chunks", "1", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
@@ -100,7 +104,7 @@ def sheet_texture(mp4, unknown, out):
             o = (y * bh + r) * line + x * bw; sheet[o:o + bw] = fr[r * bw:(r + 1) * bw]
         table += struct.pack("<I7f", sheets - 1, 1.0 / FPS, x * w, y * h, w, 0, 0, h); n += 1
     if p.wait() or not n:
-        raise ValueError("ffmpeg could not read the video layer")
+        raise Unusable("a video layer could not be read")
     flush()
     out.write(b"TEXS0003\0" + struct.pack("<III", n, w, h) + table)
     end = out.tell(); out.seek(count_at); out.write(struct.pack("<I", sheets)); out.seek(end)
@@ -113,7 +117,7 @@ def convert(src, dst):
     for n in os.listdir(src):
         if n != "scene.pkg" and os.path.isfile(os.path.join(src, n)):
             shutil.copy2(os.path.join(src, n), os.path.join(dst, n))
-    parts, done = {}, []
+    parts, done = {}, []; limit = MAX_BYTES // max(1, len(video_layers(pkg)))
     with tempfile.TemporaryDirectory(dir=dst) as td, open(pkg, "rb") as f:
         for name, off, size in ents:
             at = _video_at(f, name, off, size)
@@ -126,7 +130,7 @@ def convert(src, dst):
                 while left:
                     b = f.read(min(1 << 20, left)); o.write(b); left -= len(b)
             with open(tex, "w+b") as o:
-                sheet_texture(mp4, unknown, o)
+                sheet_texture(mp4, unknown, o, limit)
             parts[name] = tex; done.append(name)
         names = {n[len("materials/"):-len(".tex")] for n in done}
         for name, off, size in ents:  # a sheet only animates when its material says so, as in WE's own GIF layers
@@ -144,7 +148,7 @@ def convert(src, dst):
                 parts[name] = json.dumps(m, ensure_ascii=False, indent="\t").encode("utf-8")
         size_of = lambda n, s: len(parts[n]) if isinstance(parts.get(n), bytes) else os.path.getsize(parts[n]) if n in parts else s
         if sum(size_of(n, s) for n, _, s in ents) >= 2 ** 32:
-            raise ValueError("its video layers are too long")
+            raise Unusable("its video layers are too big")
         with open(os.path.join(dst, "scene.pkg"), "xb") as o:
             o.write(struct.pack("<I", len(magic)) + magic + struct.pack("<I", len(ents))); at = 0
             for n, _, s in ents:

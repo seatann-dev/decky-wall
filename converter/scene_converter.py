@@ -173,7 +173,7 @@ class Screen:
         x.XOpenDisplay.restype = P; x.XOpenDisplay.argtypes = [ctypes.c_char_p]; x.XDefaultRootWindow.restype = U; x.XDefaultRootWindow.argtypes = [P]
         x.XQueryTree.argtypes = [P, U, ctypes.POINTER(U), ctypes.POINTER(U), ctypes.POINTER(ctypes.POINTER(U)), ctypes.POINTER(ctypes.c_uint)]
         x.XFetchName.argtypes = [P, U, ctypes.POINTER(P)]; x.XFree.argtypes = [P]; x.XMoveResizeWindow.argtypes = [P, U, I, I, ctypes.c_uint, ctypes.c_uint]
-        x.XRaiseWindow.argtypes = [P, U]; x.XSync.argtypes = [P, I]; x.XCloseDisplay.argtypes = [P]
+        x.XWarpPointer.argtypes = [P, U, U, I, I, ctypes.c_uint, ctypes.c_uint, I, I]; x.XRaiseWindow.argtypes = [P, U]; x.XSync.argtypes = [P, I]; x.XCloseDisplay.argtypes = [P]
         self.quiet = ctypes.CFUNCTYPE(I, P, P)(lambda d, e: 0); x.XSetErrorHandler(self.quiet)  # a window can vanish while we look at it
         self.d = x.XOpenDisplay(name.encode())
         if not self.d:
@@ -200,6 +200,7 @@ class Screen:
     def fill(self, title):
         for w in self.find(title):
             self.x.XMoveResizeWindow(self.d, w, 0, 0, W, H); self.x.XRaiseWindow(self.d, w)
+        self.x.XWarpPointer(self.d, 0, self.x.XDefaultRootWindow(self.d), 0, 0, 0, 0, W // 2, H // 2)  # scenes that follow the mouse look straight ahead
         self.x.XSync(self.d, 0)
 
 
@@ -401,7 +402,7 @@ def convert_all(jobs, lab, out, log, say=print):
                 raise Problem("the recording stayed empty")
             make_loop(clip, loop); mb = write_output(s, loop, out) / 1048576
             done.append(s); say("\r%s  converted, %.0f MB, %d s" % (name, mb, time.time() - t))
-        except Problem as e:
+        except (Problem, we_tex.Unusable) as e:
             why = str(e)
         except (OSError, ValueError, subprocess.SubprocessError) as e:
             why = "something went wrong (see the log)"; log.write("%r\n" % e)

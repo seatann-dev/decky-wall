@@ -60,6 +60,13 @@ class Tex(unittest.TestCase):
         self.assertGreater(len({block(i) for i in range(0, 90, 6)}), 3, "different moments of the video"); self.assertNotEqual(sheets[1][:8192], b"\0" * 8192)
     def test_sizes(self):
         self.assertEqual(T.frame_size(3840, 2160, 10), (1920, 1080)); self.assertEqual(T.frame_size(1072, 1126, 10)[1] % 4, 0); w, h = T.frame_size(1920, 1080, 60); self.assertLessEqual(w * h / 2 * 60 * 30, T.MAX_BYTES * 1.02); self.assertAlmostEqual(w / h, 16 / 9, 1)
+    def test_layers_share_the_limit(self):
+        a = T.frame_size(1920, 1080, 60, T.MAX_BYTES // 3); self.assertLess(a[0] * a[1] / 2 * 1800 * 3, T.MAX_BYTES * 1.03); two = os.path.join(self.t, "two"); os.makedirs(two)
+        with open(os.path.join(two, "scene.pkg"), "wb") as f: f.write(pkg({**self.files, "materials/b.tex": self.files["materials/bg.tex"]}))
+        seen, real = [], T.sheet_texture; T.sheet_texture = lambda m, u, o, limit: seen.append(limit) or o.write(b"x") and (1, 4, 4)
+        try: T.convert(two, os.path.join(self.t, "two-out"))
+        finally: T.sheet_texture = real
+        self.assertEqual(seen, [T.MAX_BYTES // 2] * 2); self.assertTrue(issubclass(T.Unusable, ValueError))
     def test_damaged_packages_are_refused(self):
         p = os.path.join(self.t, "bad.pkg")
         for b in (b"", b"\x08\0\0\0PKGV0019\xff\xff\xff\xff", pkg(self.files)[:-50]):
