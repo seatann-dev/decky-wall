@@ -95,6 +95,15 @@ rep("    _swapMedia(want){\n", """    _anyPick() { return !!((this.lib && this.l
     _swapMedia(want){
 """)
 rep("    reload() { this._dropSpare();", "    reload() { this._fail = null; this._hold = null; this._dropSpare();")
+# waking up: Steam has no steady signal for it, but the tick (every 1.5 s at most) stops while the device sleeps
+rep("""    tick() {
+        if (!this.running)
+            return;
+""", """    tick() {
+        if (!this.running)
+            return;
+        { const _now = Date.now(), _gap = _now - (this._tickT || _now); this._tickT = _now; if (_gap > 150000) { lwLog("woke up after " + Math.round(_gap / 60000) + " min"); this._fail = null; this._hold = null; try { lwShuffle(true); } catch (e) { } lwItemsLoad(); } } /*LW330:wake*/
+""")
 rep("""        if (this._suspend) return;
         const sp =""", """        if (this._suspend) return;
         if (Date.now() - (this._shT || 0) > 60000) { this._shT = Date.now(); try { lwShuffle(); } catch (e) { } if (!this.has() || this._suspend) return; }
@@ -153,9 +162,8 @@ rep('label: "Per-game (beta)", focusable: false', 'label: "Focused game", focusa
 rep(' + "   \\u00b7 lib " + ((injector.lib && injector.lib.length) || 0) })', ' })')
 # the page
 rep("var index = definePlugin(() => ({\n", """var index = definePlugin(() => { try { globalThis.__LW_PAGE = LwPicker; /* Steam keeps the first page component until it restarts: always hand over to the newest */ api.routerHook.addRoute(LW_ROUTE, function () { return SP_JSX.jsx(globalThis.__LW_PAGE, {}); }, { exact: true }); } catch (e) { console.error(LOG, "picker page", e); }
-  try { var _sys = window.SteamClient && SteamClient.System, _r = _sys && _sys.RegisterForOnResumeFromSuspend && _sys.RegisterForOnResumeFromSuspend(function () { try { injector._fail = null; injector._hold = null; injector._curKey = null; if (settings.shuffle === "wake") lwShuffle(true); lwItemsLoad(); } catch (e) { } }); injector._offResume = function () { try { if (_r && _r.unregister) _r.unregister(); } catch (e) { } }; } catch (e) { }
   return ({
 """)
-rep("    onDismount() { try {", "    onDismount() { try { api.routerHook.removeRoute(LW_ROUTE); } catch (e) { } try { injector._offResume && injector._offResume(); } catch (e) { } try {")
+rep("    onDismount() { try {", "    onDismount() { try { api.routerHook.removeRoute(LW_ROUTE); } catch (e) { } try {")
 rep('        console.error(LOG, "onDismount failed", e);\n    } },\n}));', '        console.error(LOG, "onDismount failed", e);\n    } },\n}); });')
 open(p, "w", encoding="utf-8").write(s); print("patched", len(s))

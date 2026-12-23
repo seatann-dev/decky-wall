@@ -29,42 +29,56 @@
 | | Details |
 |---|---|
 | **Where it plays** | Behind the Steam **Game Mode** Home screen (the gamepad UI, not the KDE desktop) |
-| **Wallpapers** | 🎬 **Video**: works &nbsp;·&nbsp; 🌐 **Web**: experimental, many work &nbsp;·&nbsp; 🎨 **Scene**: works once converted to video (converter not public yet) |
-| **You need** | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) · Wallpaper Engine with wallpapers you own · Chrome, Edge, Brave or Vivaldi (not Firefox) |
+| **Wallpapers** | 🎬 **Video**: works &nbsp;·&nbsp; 🌐 **Web**: experimental, many work &nbsp;·&nbsp; 🎨 **Scene**: works once converted to video |
+| **You need** | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) · Wallpaper Engine with wallpapers you subscribe to, or your own MP4/WebM videos |
 | **Tested on** | ROG Xbox Ally X (Bazzite): by me · Steam Deck OLED: confirmed by a user · Decky for Windows: reported working by a user, untested by me |
-| **Your files** | Ships no wallpapers. It only bakes ones from *your own* Workshop folder, on your own device. Open source (MIT) |
+| **Your files** | Ships no wallpapers. It plays ones from *your own* Workshop folders and video folders, on your own device. Open source (MIT) |
 
-> **New in v3.2.7:** **Scene update**: a scene that has been converted to a looping video can be baked from the selector's **Scene** tab, like any video. See [Scene wallpapers](#scene-wallpapers). v3.2.6 made the plugin **smoother and lighter**. [Changelog](./CHANGELOG.md)
+> **New in v3.3.0:** **Choose wallpapers in Game Mode**, with the controller: every video, web and converted scene wallpaper on the device, with live preview, search and favourites. No desktop, no browser, nothing copied, and updates no longer wipe anything. [Changelog](./CHANGELOG.md)
 
 ## Quick start
 
-You do steps 1–3 once. After that, changing wallpaper is only step 4.
+You do steps 1–3 once. All of it happens in Game Mode.
 
-1. **Set up Decky** *(Game Mode)*<br>
+1. **Set up Decky**<br>
    Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#installation), then turn on **Developer mode**: **⋯ Quick Access → Decky (plug icon) → ⚙ Settings → General → Developer mode ON**.
-2. **Download two files** from the [latest release](../../releases/latest)
-   - `Live-Wallpaper-vX.Y.Z.zip`: the plugin
-   - `video-wallpaper-selector.html`: the tool you pick wallpapers with
-3. **Install the plugin** *(Game Mode)*<br>
+2. **Download `Live-Wallpaper-vX.Y.Z.zip`** from the [latest release](../../releases/latest).
+3. **Install it**<br>
    **⋯ → Decky → ⚙ Settings → Developer → Install Plugin from ZIP File** → pick the zip. *Install from the ZIP; a copied folder often won't load.*
-4. **Pick a wallpaper** *(Desktop Mode)*<br>
-   Open `video-wallpaper-selector.html` in Chrome / Edge / Brave, choose your two folders once, then click **Use this** on any wallpaper.
-   <details>
-   <summary>Where are the two folders?</summary>
+4. **Choose a wallpaper**<br>
+   **⋯ → Decky → Live Wallpaper → Choose wallpaper** → highlight one to preview it, press **A** to use it.
 
-   | Folder | Usual path |
-   |---|---|
-   | Wallpaper Engine Workshop *(read)* | `~/.local/share/Steam/steamapps/workshop/content/431960` |
-   | On an SD card | `/run/media/<you>/<card>/steamapps/workshop/content/431960` |
-   | Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/431960` |
-   | The plugin *(read/write)* | `~/homebrew/plugins/Live Wallpaper` |
+Every wallpaper you subscribe to in Wallpaper Engine shows up by itself, from every Steam library, SD cards included. Your own MP4 and WebM files do too: put them in `~/Videos/Decky.wall`, or add another folder with **Own videos** on that page.
 
-   `431960` is Wallpaper Engine's Steam app ID; Steam names the folder after it. The selector remembers both folders.
+<details>
+<summary>On the wallpaper page</summary>
 
-   **Linux + Chrome:** Chrome won't open folders under `~/.local/share`. The plugin (v3.2.7 or later) shares the Workshop folder inside its own folder, so on Linux you only pick the plugin folder. Wallpapers on an SD card can't be shared that way (a different drive): pick their folder with **Wallpaper Engine folder…**, which opens Chrome's upload window (the files stay on your computer).
-   </details>
-5. **Go back to Game Mode.** The plugin reloads and your wallpaper plays behind Home.<br>
-   Nothing showing? **⋯ → Decky → Live Wallpaper → Reload wallpaper.**
+| Button | Does |
+|---|---|
+| **A** | Use it, for your main wallpaper or for the game you came from (top row) |
+| **X** | Add to or remove from favourites |
+| **Y** | More: use for the game, preview or change a web wallpaper's options, open its Workshop page |
+| **L1 / R1** | Next tab: All, Videos, Web, Scenes, Favourites |
+
+**Blur mature previews** hides pictures that Workshop marks as questionable or mature.
+</details>
+
+<details>
+<summary>The desktop selector (optional)</summary>
+
+`video-wallpaper-selector.html` from the release still works in Chrome, Edge, Brave or Vivaldi (not Firefox). You need it only to add background music, fake audio or a fake mouse to a web wallpaper. Open it, choose your folders once, then click **Use this** or **＋ Library**.
+
+| Folder | Usual path |
+|---|---|
+| Wallpaper Engine Workshop *(read)* | `~/.local/share/Steam/steamapps/workshop/content/431960` |
+| On an SD card | `/run/media/<you>/<card>/steamapps/workshop/content/431960` |
+| Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/431960` |
+| The plugin *(read/write)* | `~/homebrew/plugins/Live Wallpaper` |
+
+`431960` is Wallpaper Engine's Steam app ID; Steam names the folder after it. **Linux + Chrome:** Chrome won't open folders under `~/.local/share`, so there you only pick the plugin folder: the plugin shares the Workshop folder inside its own. For wallpapers on an SD card, use **Wallpaper Engine folder…**.
+
+A plugin update removes what the selector copied into the plugin folder. Wallpapers chosen in Game Mode are not affected.
+</details>
 
 > 📺 Prefer video? **NotAGameAddict** made a full walkthrough on a Steam Deck OLED: [How to use Wallpaper Engine wallpapers in Gaming Mode](https://youtu.be/ToB_G86eptU) *(community video)*.
 
@@ -74,7 +88,8 @@ Everything below is in **⋯ Quick Access → Live Wallpaper**. Nothing needs a 
 
 | I want to… | Do this |
 |---|---|
-| Switch wallpaper without leaving Game Mode | Tap a thumbnail in the picker (wallpapers already in your library) |
+| Choose any wallpaper | **Choose wallpaper**, or tap one of the quick picks (favourites, then recent) |
+| Get a different one by itself | **Shuffle the main wallpaper**: every day, or each time it wakes. It uses your favourites if you have two or more |
 | Give each game its own wallpaper | See [Per-game wallpapers](#per-game-wallpapers) |
 | Use one wallpaper everywhere (smoothest) | Turn **Per-game wallpapers** off |
 | Show wallpapers only on games I pick | Turn **Wallpaper on all games** off |
@@ -83,28 +98,24 @@ Everything below is in **⋯ Quick Access → Live Wallpaper**. Nothing needs a 
 | Turn it off for a moment | **Enabled** toggle |
 | Hide the small status readout | **Status pill** toggle |
 
-**Adding new wallpapers** still happens on the desktop: open the selector → **Use this** (your main wallpaper) or **＋ Library** (for per-game use) → back to Game Mode.
-
 **Desktop launcher (optional, Bazzite / SteamOS desktop):** download [`decky-wall-desktop.zip`](../../releases/latest/download/decky-wall-desktop.zip), extract it, put `decky-wall.desktop` on your Desktop and make it executable (right-click → Properties → Permissions → *Is executable*). One click opens the latest selector in Chrome / Brave / Edge; the first click also adds Decky.wall to your app menu with its icon. Right-click it for What's new, Get the latest version and Report a problem.
 
 ## Per-game wallpapers
 
 ![Per-game wallpapers: a different wallpaper behind each game](./Decky.wall_pergame_demo.gif)
 
-1. In the selector, click **＋ Library** on each wallpaper you want available.
-2. In Game Mode, highlight a game → **Live Wallpaper → Wallpaper for this game** → pick one, **Default**, or **Off**.
+1. Highlight a game on Home, then open **Live Wallpaper → Choose for *(that game)***.
+2. Pick a wallpaper. **Y** also offers *Show its own art* and *Back to the main wallpaper*.
 3. Scroll Home; the background follows the highlighted game.
 
-Library wallpapers live in the plugin folder (`dist/wp/`) and stream locally, so even big videos start fast. **Reset per-game assignments** clears everything if things get stuck.
+**Wallpaper for this game** in Quick Access switches between your favourites and recent ones. **Reset per-game assignments** clears everything if things get stuck.
 
 ## Scene wallpapers
 
 Scene wallpapers use Wallpaper Engine's own renderer, which can't run inside Steam. So Decky.wall plays a **looping video recording** of the scene instead.
 
-1. Convert the scene to a video. Each one goes in its own folder named after its Workshop ID, with a `project.json` of type `video`.
-   The converter is **not public yet**. Until it is, the Scene tab shows every scene as *Not converted yet*.
-2. In the selector, open the **Scene** tab → **Converted scenes folder…** → pick the folder that holds those video folders.
-3. A scene with a video shows **Converted ✓**. Use **Use this** or **＋ Library** as with any video.
+1. Put the converted videos in `~/Videos/Decky.wall scenes`: one folder per scene, named after its Workshop ID, with the video and a `project.json` of type `video`.
+2. They show up in Game Mode under **Scenes**, with the scene's own name and picture. A scene without a video says *Needs converting*.
 
 A converted scene is a normal video to the plugin. It keeps the scene's Workshop ID, so per-game picks work the same way.
 
@@ -119,7 +130,7 @@ A [known Decky Loader bug](https://github.com/SteamDeckHomebrew/decky-loader/iss
 <details>
 <summary><b>No wallpaper shows</b></summary>
 
-First time? Make sure you clicked **Use this** in the selector: **＋ Library** only adds a wallpaper to the per-game list and doesn't set your main one. Then open **Live Wallpaper → Reload wallpaper**, check **Enabled** is on, and, if you turned **Wallpaper on all games** off, that this game has a wallpaper picked. Still nothing? Tap **Export debug log** in Quick Access and [report it](../../issues/new?template=bug_report.yml) with `decky-wall-log.txt` from your Desktop.
+Open **Live Wallpaper** in Quick Access: the first line says what plays, or why nothing does. Then try **Reload wallpaper**, check **Enabled** is on, and, if you turned **Wallpaper on all games** off, that this game has a wallpaper picked. Still nothing? Tap **Export debug log** in Quick Access and [report it](../../issues/new?template=bug_report.yml) with `decky-wall-log.txt` from your Desktop.
 </details>
 
 <details>
@@ -131,7 +142,7 @@ That comes from the CSS Loader theme **Art Hero** with *Hero Appearance → No H
 <details>
 <summary><b>A web wallpaper looks wrong or stays black</b></summary>
 
-Web support is experimental: some wallpapers rely on Wallpaper Engine features a browser doesn't have. Try **Customize** in the selector, or pick a video wallpaper.
+Web support is experimental: some wallpapers rely on Wallpaper Engine features a browser doesn't have. Press **Y** on it and try **Wallpaper options**, or pick a video wallpaper.
 </details>
 
 <details>
@@ -152,10 +163,12 @@ Decky.wall has no accounts, no tracking and no analytics. Your wallpapers never 
 
 | Permission / access | Why | When it's asked | Can I say no? |
 |---|---|---|---|
-| **Wallpaper Engine folder** (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** in the selector (on Linux the selector reads it through the plugin folder instead) | Yes, but then nothing can be baked |
+| **Wallpaper folders** (read) | The plugin lists your Workshop wallpapers (every Steam library), `~/Videos/Decky.wall`, `~/Videos/Decky.wall scenes` and folders you add, and plays them from where they are. It never changes, moves or copies them | When you install the plugin; other folders when you add them | Remove an added folder under **Own videos** |
+| **Two local addresses** (`127.0.0.1`, ports 41430 and 41431 or any free ones) | How Steam's own screen gets the files. Read-only, reachable only from this device, and every address holds a random key that changes at each start. Web wallpapers use a separate one, so they can reach neither Decky nor your videos | When you install the plugin | Uninstall it in Decky |
+| **Wallpaper Engine folder** in the selector (read) | List your wallpapers and read the one you pick | When you click **Wallpaper Engine folder…** (on Linux the selector reads it through the plugin folder instead) | Yes, but then the selector can't bake |
 | **Plugin folder** (read + write) | Copy the wallpaper in and write `dist/index.js` (the old one is kept as `index.js.bak`) | When you click **Plugin folder…** | Yes, but then **Use this** and **＋ Library** can't install |
 | **Converted scenes folder** (read) | Find converted scene videos by Workshop ID | When you click **Converted scenes folder…** in the Scene tab | Yes: scenes stay *Not converted yet* |
-| **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings to `settings.json` in Decky's data folder. Links Steam's Wallpaper Engine Workshop files into its own folder (`dist/workshop/431960`: hard links, so no extra disk space; refreshed every 5 minutes) so the selector can read them on Linux, and saves the link counts to `workshop-mirror.json` there. It never changes or moves a Workshop file; uninstalling removes only the links | When you install it | Uninstall it in Decky |
+| **The plugin in Steam** (via Decky) | Reads the Steam Home screen to place the wallpaper and see which game is highlighted. Saves its settings, picks and favourites to `settings.json` in Decky's data folder (with a last-good copy, `settings.json.bak`), web wallpaper options to `web-options.json` and added folders to `folders.json`. Links Steam's Wallpaper Engine Workshop files into its own folder (`dist/workshop/431960`: hard links, so no extra disk space; refreshed every 5 minutes) so the selector can read them on Linux, and saves the link counts to `workshop-mirror.json` there. It never changes or moves a Workshop file; uninstalling removes only the links | When you install it | Uninstall it in Decky |
 
 The selector keeps a few things in the browser's own storage, on this device only:
 - your three folders,
@@ -165,17 +178,19 @@ The selector keeps a few things in the browser's own storage, on this device onl
 | Web host | What for | Sends |
 |---|---|---|
 | fonts.googleapis.com, fonts.gstatic.com | The selector page's font (IBM Plex Sans) | A normal font request (your IP address and browser type, like any web page) |
-| github.com | Links in the selector (changelog, releases, report a problem); opened only when you click one | Nothing until you click |
+| github.com | Links in the selector, and the plugin's *new version* button; opened only when you click one | Nothing until you click |
+| api.github.com | The plugin asks for the latest version number: at most once a day, and only when you open its panel. Switch it off with **Tell me about new versions** | A normal request (your IP address and browser type); nothing about you or your wallpapers |
+| steamcommunity.com | *Open its Workshop page* and *Open the Workshop*; opened only when you choose them | A normal page visit in Steam |
 | seatann-dev.github.io | The optional desktop launcher opens the latest selector page here | A normal page request |
 
-The plugin itself makes **no internet requests**. It talks only to Decky on your own device (`localhost`).
+Apart from that one version question, the plugin makes **no internet requests**. It talks only to Decky and its own two addresses on your device (`localhost`).
 
-**Web wallpapers are the exception.** A web wallpaper you bake is its author's web page, and it runs inside Steam. It can load things from its author's own sites, just as it can in Wallpaper Engine. Video wallpapers, including converted scenes, contact nothing.
+**Web wallpapers are the exception.** A web wallpaper is its author's web page, and it runs inside Steam, fenced off from Decky and your other files. It can load things from its author's own sites, just as it can in Wallpaper Engine. Video wallpapers, including converted scenes, contact nothing.
 
 **The debug log** is written only when you tap **Export debug log**. It goes to Decky's data folder and to your Desktop, and is never sent anywhere. It holds:
 - the local time and time zone,
 - your plugin settings and per-game picks (Steam app IDs),
-- the current wallpaper (its file address in the plugin folder, or a web wallpaper's title),
+- the current wallpaper (its local address, or a web wallpaper's title),
 - your library's wallpaper IDs,
 - the highlighted game's ID and name,
 - Steam page paths,

@@ -82,3 +82,19 @@ settings never saving; SD-card items re-tried every 5 minutes. Then, if time is 
 
 New suites: `serve_test.py` (scan, server, stills, settings) and `v330.test.js` (resolving, picking, failures, picker
 page). All old suites must stay green. On the Ally: the real page in Big Picture with a separate copy of the settings.
+
+## Revision 2 (after building it and grilling the build)
+
+| Hard question | Answer, and the change |
+|---|---|
+| Can a web site in a desktop browser learn which wallpapers are here by trying addresses? | Yes, by whether a picture loads. Every address now holds a random key that changes at each start. |
+| Is ten seconds of retrying enough? | No: a drive can need a minute after sleep. It retries for about four minutes, and starts over after waking. |
+| Is "Steam can't read this format" true? | Not when the file is missing: Steam reports both the same way. The message says both. |
+| Does "each time it wakes" work? | The planned signal (`RegisterForOnResumeFromSuspend`) no longer exists in Steam. A gap of over 2.5 minutes in the plugin's own tick is used instead. |
+| Does the new page appear after an update without restarting Steam? | Decky keeps a page's first component while the number of pages stays the same, so the old one would show. The page now always hands over to the newest version. |
+| Are the preview stills useful? | 7 of 77 were black (they fade in). A later full frame is used when the first is nearly empty. |
+| What if someone else holds the device? | **Blur mature previews** (Workshop's own rating). |
+
+Checked in Steam's Big Picture on the Ally: every button, both windows, search, per-game picks, shuffle, a backend that
+dies and returns on another port, a web wallpaper kept away from Decky and the video port, 120 fps on
+Home and while scrolling the page. Not checked there: an SD card, a real sleep, the installed zip.

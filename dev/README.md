@@ -7,11 +7,11 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
 | `src/engine.js` | The plugin engine (= `dist/index.js`, unbaked). Edit this. |
 | `src/selector-full.html` | The full-page selector → `video-wallpaper-selector.html` + `live-wallpaper-selector.html` |
 | `src/selector-showcase.html` | The showcase selector → `index.html` + `docs/index.html` |
-| `src/plugin/` | `main.py`, `plugin.json`, `package.json`, `LICENSE` |
+| `src/plugin/` | `main.py`, `web-shim.js`, `plugin.json`, `package.json`, `LICENSE` |
 | `build.py VERSION OUT` | Writes the 4 selectors (engine embedded, `LWV` set) and `Live-Wallpaper-vVERSION.zip`. It checks every selector carries the exact engine. |
 | `patches/` | The scripted edits per version (each edit must match exactly once) |
 | `archive/` | The previous sources (v3.2.5) |
-| `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite. Needs Node 18+ and `npm install` in `tests/` (jsdom). |
+| `tests/run.sh [engine] [selector] [old-selector]` | Runs every suite, side by side (`JOBS=6`). Needs Node 18+ and `npm install` in `tests/` (jsdom). |
 | `tools/publish_check.py REPO` | Before each release: fails on PC paths, emails, key-like strings and web hosts missing from the README's Web host table. Personal words come from `~/.config/decky-wall/personal-words.txt` (kept outside the repo). |
 | `tools/real_chrome_check.py BUILD [WORKSHOP_DIR]` | Before a selector build goes to anyone else (Linux, needs Chrome): runs the first visit, a return visit with folders saved by an older version, Reconnect, Use this and the plugin's shared Wallpaper Engine folder in a hidden Chrome with a throwaway profile. Must end with `REAL CHROME CHECK PASS`. |
 
@@ -29,6 +29,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | fallback | 14 |
   | gamepage | 42 |
   | v326engine | 22 |
+  | v330 (list, picks, failures, web isolation, shuffle, the page, update notice) | 61 |
 
 - **Selector:**
 
@@ -40,6 +41,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | v327scene | 23 |
   | v327wp | 57 |
   | mirror (Python, plugin backend) | 11 |
+  | serve (Python, plugin backend: list, file servers, stills, options, settings recovery) | 26 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.
 - **Lost in the reset (not rebuilt):** park, rehome, weblook2, slots, qam, layer, webreveal, and the real-Chrome scripts.
