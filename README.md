@@ -220,7 +220,9 @@ It holds no account details, passwords or file contents.
 
 ## How this was made
 
-Coded by Claude Code (Anthropic's AI). The design choices, direction, workflow and testing are mine.
+Decky.wall is my passion project. I'm a veterinarian by profession, and I made this because I want everyone to enjoy their gaming gear to the fullest.
+
+In full transparency: it's coded by Claude Code (Anthropic's AI). The design choices, direction, workflow and testing are mine.
 
 ## Credits
 
