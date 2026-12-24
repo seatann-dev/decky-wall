@@ -198,6 +198,7 @@ The selector keeps a few things in the browser's own storage, on this device onl
 | fonts.googleapis.com, fonts.gstatic.com | The selector page's font (IBM Plex Sans) | A normal font request (your IP address and browser type, like any web page) |
 | github.com | Links in the selector, and the plugin's *new version* button; opened only when you click one | Nothing until you click |
 | api.github.com | The plugin asks for the latest version number: at most once a day, and only when you open its panel. Switch it off with **Tell me about new versions** | A normal request (your IP address and browser type); nothing about you or your wallpapers |
+| steamloopback.host | Steam's own button pictures for the hints. Despite the name it isn't on the internet: it is how Steam's screen reads its own files on your device | Nothing leaves your device |
 | steamcommunity.com | *Open its Workshop page* and *Open the Workshop*; opened only when you choose them | A normal page visit in Steam |
 | seatann-dev.github.io | The optional desktop launcher opens the latest selector page here | A normal page request |
 
