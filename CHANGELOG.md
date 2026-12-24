@@ -1,24 +1,19 @@
 # Changelog
 
 ## v3.3.0 — Choose wallpapers in Game Mode (2026-12-24)
-- **Choose wallpapers with the controller, without leaving Game Mode.** Quick Access has a new **Choose wallpaper** button. It opens a page with every video, web and converted scene wallpaper on the device.
-  - The highlighted video plays behind the page. **A** uses it, **X** marks a favourite, **Y** opens more options, **L1/R1** switch tabs.
-  - Search, sorting, tabs, favourites, and **Blur mature previews**.
-  - Pick for your main wallpaper, or for the game you had highlighted.
-  - Web wallpapers' own options (colours, sliders, switches) can be changed right there.
+- **Your library, right where you open the plugin.** Quick Access → Live Wallpaper starts with all the wallpapers in your library. **A** uses one, **X** removes it. Removing one that is in use asks first and says where; the wallpaper itself stays in Steam.
+- **Choose wallpaper** opens a full page for the controller: **Library**, then **Videos**, **Web** and **Scenes**, with everything on the device.
+  - The highlighted video plays behind the page. **A** uses it, **X** adds it to your library or removes it, **Y** has more, **L1/R1** switch tabs.
+  - Search, sorting, and **Blur mature previews**. Web wallpapers' own options (colours, sliders, switches) can be changed there.
   - Finds every Steam library, SD cards included. Your own MP4 and WebM files work too, without Wallpaper Engine: put them in `~/Videos/Decky.wall`, or add a folder.
-- **The Scene Converter is here (experimental, a separate download).** It turns the scenes you subscribe to into looping videos on your own device, with your own Wallpaper Engine, and they show up under **Scenes** in Game Mode. About 2 minutes each; some scenes fail. See [Scene wallpapers](./README.md#scene-wallpapers).
-- **Updates no longer wipe your wallpapers.** Nothing is copied into the plugin any more. Per-game picks and the Home default you already have keep working after this update, straight from the Workshop.
-- **Shuffle:** a different main wallpaper every day, or each time the device wakes. Your own choice stays saved underneath.
-- **Web wallpapers are fenced off.** They now play from an address of their own, so a wallpaper's page can't reach Decky, your other files or your videos. That includes ones baked earlier.
-- **The panel says what is going on.** When a video can't play, Steam's own art comes back instead of a black screen, the first line in Quick Access says why, and the plugin tries again by itself.
+- **The wallpaper engine itself is v3.2.7's, unchanged.** Choosing is a separate piece on top; a test compares every line.
+- **The Scene Converter is here (experimental, a separate download).** It turns the scenes you subscribe to into looping videos on your own device, with your own Wallpaper Engine, and they show up under **Scenes**. About 2 minutes each; some scenes may fail. See [Scene wallpapers](./README.md#scene-wallpapers).
+- **The library and your picks survive plugin updates.** They play straight from the Workshop, nothing is copied into the plugin. Everything you already use (Home default, per-game picks) is put in the library when you update.
+- **Web wallpapers are fenced off.** They play from an address of their own, so a wallpaper's page can't reach Decky, your other files or your videos. That includes ones baked earlier.
+- **Shuffle my library:** a different main wallpaper every day, or each time the device wakes. Your own choice comes back when you turn it off.
 - **A line when a new version is out.** Asked at most once a day, only when you open the panel, and it only tells you. There is a switch to turn it off.
-- **Fixed:**
-  - **Use this** in the selector did nothing you could see when a Home default was set in Quick Access. The newest choice now wins.
-  - With only library wallpapers and no main one, tapping a wallpaper did nothing.
-  - A damaged settings file stopped every later change from being saved. It is now set aside, and the last good copy is used.
-  - Wallpapers on an SD card were re-tried every 5 minutes for the desktop selector.
-- **How to update:** install the new zip (the selector alone doesn't bring the new page). Web wallpapers you customised in the selector need their options set once more.
+- **Fixed:** **Use this** in the desktop selector did nothing you could see when a Home default was set in Quick Access. The newest choice now wins.
+- **How to update:** install the new zip (the selector alone doesn't bring the new page). Copies made earlier with **＋ Library** in the selector are inside the old plugin folder and go with it; add those wallpapers again from **Videos**. Web wallpapers you customised in the selector need their options set once more.
 
 ## v3.2.7 — Scene update (2026-12-19)
 - **Scene wallpapers can now be used once converted to video.** The selector's **Scene** tab has a new **Converted scenes folder…** button.

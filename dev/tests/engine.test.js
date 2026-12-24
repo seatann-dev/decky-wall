@@ -38,8 +38,7 @@ const fast = (w) => { const st = w.setTimeout.bind(w); w.setTimeout = (f, ms, ..
     env.T.apply({ dim: 10 }); await sleep(400);
     ok(env.calls.some((c) => c[0] === "settings_save"), "first run: saves flow");
   }
-  { const bk = ((k) => { let h = 5381; for (const c of k) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return "b" + h.toString(36); })("v:" + VID); // v3.3.0: a default counts for the bake it was chosen on (v330 R7: a newer "Use this" wins)
-    const file = JSON.stringify({ ver: 1, settings: { dim: 40, zoom: 130, perGame: false }, pg: { "111": "wpA", "222": 0 }, def: "wpA", bk });
+  { const file = JSON.stringify({ ver: 1, settings: { dim: 40, zoom: 130, perGame: false }, pg: { "111": "wpA", "222": 0 }, def: "wpA" });
     const env = makeEnv(ENGINE, { file, head: b64({ type: "video", title: "t" }), media: VID, lib: [{ id: "wpA", name: "A", file: "wp/wpA.mp4", type: "video" }] });
     await sleep(80);
     ok(env.T.settings().dim === 40 && env.T.settings().zoom === 130, "file settings applied");
@@ -80,7 +79,7 @@ const fast = (w) => { const st = w.setTimeout.bind(w); w.setTimeout = (f, ms, ..
     inj.p = { type: "web", html: "<p>x</p>", title: "i" }; const fi = inj._makeMedia(w.document, w);
     ok(fi.getAttribute("sandbox") === "allow-scripts", "H4: srcdoc iframe sandboxed");
     inj.p = { type: "web", url: "http://localhost:1337/a", title: "s" }; const fs2 = inj._makeMedia(w.document, w);
-    ok(fs2.getAttribute("sandbox") === "allow-scripts", "v3.3.0: a page on Decky's own address is fenced off");
+    ok(/^allow-scripts/.test(fs2.getAttribute("sandbox")) && !/same-origin/.test(fs2.getAttribute("sandbox")), "v3.3.0: a page on Decky's own address is fenced off");
     // global mode
     inj.pg = { "555": "wpB" }; inj.setPerGame(false);
     ok(inj.libPayload("555") === inj.baseP, "global mode: per-game ignored");

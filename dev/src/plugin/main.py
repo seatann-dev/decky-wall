@@ -1,10 +1,7 @@
-import os, json, re, asyncio, hashlib, time
-from urllib.parse import unquote
+import os, json, re, asyncio
 
-# Live Wallpaper backend. Three jobs:
-#  1. keeps the Quick Access settings, per-game picks and Home default (settings.json);
-#  2. lists the wallpapers on this device and serves them, read-only, to Steam on 127.0.0.1 (see "Wallpapers");
-#  3. shares the Workshop folder with the selector page on Linux (see mirror_sync).
+# Live Wallpaper backend: persists the QAM settings / per-game / Home default blob, and shares the
+# Wallpaper Engine Workshop folder with the selector page (see mirror_sync).
 # Note (Decky on this device): inside Plugin methods `self` is the CLASS, so all helpers
 # are module-level functions; never call self.helper().
 
@@ -75,8 +72,7 @@ def mirror_sync(sources, dest):
             if owner.setdefault(item, src) != src:
                 continue  # the same item in two libraries: the first library wins
             want.setdefault(rel, (src, path))
-    res = {"sources": len(sources), "linked": 0, "kept": 0, "removed": 0, "errors": 0, "other_drive": 0}
-    drive = os.stat(dest).st_dev
+    res = {"sources": len(sources), "linked": 0, "kept": 0, "removed": 0, "errors": 0}
     for rel, (src, path) in sorted(want.items()):
         t = os.path.join(dest, rel)
         if not os.path.realpath(os.path.dirname(t)).startswith(real):
@@ -84,9 +80,6 @@ def mirror_sync(sources, dest):
             continue
         try:
             st = os.stat(path, follow_symlinks=False)
-            if st.st_dev != drive:
-                res["other_drive"] += 1  # an SD card can't be hard-linked: don't try again every few minutes
-                continue
             if os.path.lexists(t):
                 tt = os.stat(t, follow_symlinks=False)
                 if (tt.st_ino, tt.st_dev) == (st.st_ino, st.st_dev):
@@ -140,8 +133,14 @@ async def _mirror_loop():
         await asyncio.sleep(MIRROR_EVERY)
 
 
-# ---- Wallpapers: the list, and two read-only file servers -------------------------------------------------------
-# Steam's UI plays a wallpaper from http://localhost:<port>/<key>/i/<id>/<file>. The key is random for every start, so a
+# ---- Choosing wallpapers in Game Mode (v3.3.0): the list, and two read-only file servers ------------------------
+# Everything from here to _file() is new; the rest of this file is v3.2.7's, line for line (tests/frozen_test.py).
+import hashlib
+from urllib.parse import unquote
+
+# Workshop videos on the same drive play from Decky's own address (dist/workshop, the links mirror_sync makes), as library
+# videos always have. The rest (SD cards, own videos, converted scenes, web wallpapers, preview pictures) comes from
+# http://localhost:<port>/plugins/<key>/i/<id>/<file>; "plugins" keeps the engine from taking an ID in it for a game. The key is random for every start, so a
 # web site open in a browser can't guess an address and learn which wallpapers are here. Nothing is copied: files are read where
 # Steam or the user keeps them. Two ports, so a web wallpaper (someone else's web page) shares an address neither with
 # Decky, which hands its access key to any page on its own address, nor with the user's own videos.
@@ -159,6 +158,7 @@ ID_OK = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 CHUNK = 256 * 1024
 _items, _servers, _conns = {}, {}, set()
 KEY = os.urandom(9).hex()
+_starting = asyncio.Lock()
 
 
 def _inside(root, rel):
@@ -326,11 +326,37 @@ def folder_change(path, add):
 def scan_now():
     global _items
     _items, bad = scan(we_sources(_home()), video_folders(_home()))
+    plug = _plugin_dir()
+    if os.path.isdir(os.path.join(plug, "dist")) and any(it["src"] == "workshop" and it["type"] == "video" and not it.get("scene") and not _near(it) and os.stat(it["root"]).st_dev == os.stat(plug).st_dev for it in _items.values()):
+        mirror_once()  # subscribed a moment ago: link it now instead of at the next refresh
     return bad
+
+
+def chooser_read():
+    return _load_json("chooser.json", dict)
+
+
+def chooser_write(text):
+    """The library, shuffle and the page's switches. Kept apart from settings.json, which stays exactly as it was."""
+    v = json.loads(text) if isinstance(text, str) and len(text) <= MAX_BYTES else None
+    if not isinstance(v, dict):
+        return False
+    _save_json("chooser.json", v)
+    return True
 
 
 def _opt_stamp(iid, opts):
     return hashlib.sha1(json.dumps(opts.get(iid) or {}, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def _near(it):
+    """True when Decky already serves this very file through dist/workshop (same drive, link up to date)."""
+    if it["type"] != "video" or it["src"] != "workshop" or it.get("scene"):
+        return False
+    try:
+        return os.path.samefile(os.path.join(_plugin_dir(), "dist", "workshop", WE_APP, it["id"], it["file"]), os.path.join(it["root"], it["file"]))
+    except OSError:
+        return False
 
 
 def listing():
@@ -339,6 +365,7 @@ def listing():
     items = []
     for it in _items.values():
         o = {k: v for k, v in it.items() if k != "root"}
+        o["near"] = _near(it)
         o["prev"] = bool(it["prev"])
         if it["type"] == "web":
             o["ov"] = _opt_stamp(it["id"], opts)
@@ -464,9 +491,9 @@ def gif_still(b):
 def _route(kind, path):
     """(file path, None) or (None, bytes+type) for a request path, or None. Each port answers only for its own kind."""
     parts = unquote(path.split("?")[0].split("#")[0], errors="replace").split("/")
-    if len(parts) < 4 or parts[0] != "" or parts[1] != KEY:
+    if len(parts) < 5 or parts[:3] != ["", "plugins", KEY]:
         return None
-    what, iid, rel = parts[2], parts[3], "/".join(parts[4:])
+    what, iid, rel = parts[3], parts[4], "/".join(parts[5:])
     if what == "wp":  # web wallpapers baked by the selector: dist/wp/<folder>/...
         if kind != "web" or not ID_OK.match(iid) or not rel:
             return None
@@ -579,15 +606,16 @@ def _client(kind):
 
 
 async def servers_start():
-    for kind in ("media", "web"):
-        if kind in _servers:
-            continue
-        for port in (PORTS[kind], 0):
-            try:
-                _servers[kind] = await asyncio.start_server(_client(kind), "127.0.0.1", port, limit=32 * 1024)
-                break
-            except OSError:
+    async with _starting:  # the start-up and the first question can come at the same time
+        for kind in ("media", "web"):
+            if kind in _servers:
                 continue
+            for port in (PORTS[kind], 0):
+                try:
+                    _servers[kind] = await asyncio.start_server(_client(kind), "127.0.0.1", port, limit=32 * 1024)
+                    break
+                except OSError:
+                    continue
     return ports()
 
 
@@ -602,8 +630,13 @@ async def servers_stop():
     for w in list(_conns):
         w.close()
 
+async def servers_quietly():
+    try:
+        await servers_start()
+    except Exception:
+        pass  # the list says so (ports 0); everything else keeps working
 
-# ---- Settings ---------------------------------------------------------------------------------------------------
+
 def _file():
     base = os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.path.expanduser("~/homebrew/data/Live Wallpaper")
     os.makedirs(base, exist_ok=True)  # raise if impossible: never silently fall back elsewhere
@@ -613,46 +646,16 @@ def _read():
     p = _file()
     if not os.path.exists(p):
         return "{}"          # first run: nothing saved yet (safe to start saving)
-    with open(p, encoding="utf-8", errors="replace") as f:  # any OTHER failure raises -> the frontend retries and keeps
-        text = f.read()                                     # saving blocked, so a bad read can never wipe the file
-    if not text.strip():
-        return "{}"
-    if _good(text):
-        return text
-    # Damaged (a crash or a full disk while an old version saved): set it aside, never delete it, and go on with the
-    # last good copy. Before v3.3.0 nothing could be saved again until the user removed the file.
-    aside = _data("settings.broken-%d.json" % time.time_ns())
-    os.replace(p, aside)
-    try:
-        with open(p + ".bak", encoding="utf-8") as f:
-            text = f.read()
-        if _good(text):
-            return text
-    except OSError:
-        pass
-    return "{}"
-
-def _good(text):
-    try:
-        return isinstance(json.loads(text), dict)
-    except ValueError:
-        return False
+    with open(p) as f:       # any OTHER failure raises -> the frontend retries and keeps
+        text = f.read()      # saving blocked, so a bad read can never wipe the file
+    return text if text.strip() else "{}"
 
 def _write(text):
     p = _file(); tmp = p + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w") as f:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
-    try:
-        with open(p, encoding="utf-8") as f:
-            old = f.read()
-        if old != text and _good(old):  # keep the last good copy next to it
-            with open(p + ".bak.tmp", "w", encoding="utf-8") as f:
-                f.write(old)
-            os.replace(p + ".bak.tmp", p + ".bak")
-    except (OSError, ValueError):
-        pass
     os.replace(tmp, p)
     return True
 
@@ -668,11 +671,8 @@ def _log_write(p, text):
 class Plugin:
     async def _main(self):
         global _mirror_task
-        try:
-            await servers_start()
-        except Exception:
-            pass  # the list says so (ports 0); settings and the rest keep working
         _mirror_task = asyncio.get_running_loop().create_task(_mirror_loop())
+        await servers_quietly()
 
     async def wallpapers(self, *args):
         """Everything the Game Mode picker can offer, read fresh from disk, and the two ports it plays from."""
@@ -680,7 +680,7 @@ class Plugin:
             loop = asyncio.get_running_loop()
             await servers_start()
             bad = await loop.run_in_executor(None, scan_now)
-            return {"ok": True, "key": KEY, **ports(), **(await loop.run_in_executor(None, listing)), "skipped": bad}
+            return {"ok": True, "key": KEY, **ports(), **(await loop.run_in_executor(None, listing)), "saved": chooser_read(), "skipped": bad}
         except Exception as e:
             return {"ok": False, "error": str(e)[:300]}
 
@@ -698,6 +698,12 @@ class Plugin:
             return await asyncio.get_running_loop().run_in_executor(None, folder_change, path, bool(add))
         except Exception as e:
             return {"ok": False, "error": str(e)[:300]}
+
+    async def chooser_save(self, data=None, *args):
+        try:
+            return await asyncio.get_running_loop().run_in_executor(None, chooser_write, data)
+        except Exception:
+            return False
 
     async def settings_load(self, *args):
         return _read()

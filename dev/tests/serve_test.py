@@ -81,7 +81,7 @@ class Serve(Base):
             finally: await self.M.servers_stop()
         self.M.scan_now(); return asyncio.run(go())
     def get(self, port, path, method="GET", host=None, key=True, **h):
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request(method, "/" + self.M.KEY + path if key else path, headers={"Host": host or "localhost:%d" % port, **{k.replace("_", "-"): v for k, v in h.items()}})
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request(method, "/plugins/" + self.M.KEY + path if key else path, headers={"Host": host or "localhost:%d" % port, **{k.replace("_", "-"): v for k, v in h.items()}})
         r = c.getresponse(); b = r.read(); c.close(); return r.status, dict((k.lower(), v) for k, v in r.getheaders()), b
     VID = "/i/100/clip%20%C3%A9.mp4"
     def test_video_whole_and_ranges(self):
@@ -97,7 +97,7 @@ class Serve(Base):
     def test_keep_alive(self):
         def f(m, w):
             c = http.client.HTTPConnection("127.0.0.1", m, timeout=5)
-            for _ in range(3): c.request("GET", "/" + self.M.KEY + self.VID, headers={"Range": "bytes=0-9"}); r = c.getresponse(); self.assertEqual((r.status, len(r.read())), (206, 10))
+            for _ in range(3): c.request("GET", "/plugins/" + self.M.KEY + self.VID, headers={"Range": "bytes=0-9"}); r = c.getresponse(); self.assertEqual((r.status, len(r.read())), (206, 10))
             c.close()
         self.run_with(f)
     def test_preview_is_a_still(self):
@@ -121,7 +121,7 @@ class Serve(Base):
         self.run_with(f)
     def test_nothing_answers_without_the_key(self):
         def f(m, w):
-            for port, p in ((m, self.VID), (m, "/t/100"), (w, "/i/200/sub/index.html"), (w, "/wp/900/index.html"), (m, "/0" + self.M.KEY + self.VID), (m, "//" + self.VID)): self.assertEqual(self.get(port, p, key=False)[0], 404, p)
+            for port, p in ((m, self.VID), (m, "/t/100"), (w, "/i/200/sub/index.html"), (w, "/wp/900/index.html"), (m, "/plugins/0" + self.M.KEY + self.VID), (m, "/plugins/" + self.VID), (m, "/" + self.M.KEY + self.VID)): self.assertEqual(self.get(port, p, key=False)[0], 404, p)
         self.assertNotEqual(self.M.KEY, load().KEY); self.assertRegex(self.M.KEY, "^[0-9a-f]{18}$"); self.run_with(f)
     def test_other_hosts_methods_and_junk_are_refused(self):
         def f(m, w):
@@ -141,6 +141,11 @@ class Serve(Base):
             s = await self.M.servers_start(); names = [x.getsockname()[0] for v in self.M._servers.values() for x in v.sockets]; await self.M.servers_stop(); return s, names
         s, names = asyncio.run(go()); self.assertEqual(set(names), {"127.0.0.1"}); self.assertNotEqual(s["media"], s["web"]); self.assertNotIn(k.getsockname()[1], s.values()); k.close()
 
+    def test_two_starts_at_once_make_one_pair(self):
+        async def go():
+            a, b = await asyncio.gather(self.M.servers_start(), self.M.servers_start()); n = len(self.M._servers); await self.M.servers_stop(); return a, b, n
+        a, b, n = asyncio.run(go()); self.assertEqual((a, n), (b, 2))
+
 class Options(Base):
     def test_list_is_readable_and_ordered(self):
         self.M.scan_now(); o = self.M.web_options("200"); self.assertEqual([(x["key"], x["text"], x["type"]) for x in o["options"]], [("schemecolor", "Scheme color", "color"), ("night", "Night mode", "bool"), ("size", "Clock size", "slider"), ("font", "Font", "combo")])
@@ -153,24 +158,21 @@ class Options(Base):
     def test_a_script_tag_in_a_setting_cannot_break_out(self):
         self.M.scan_now(); self.M.web_options_save("200", {"font": "</script><script>alert(1)</script>"}); self.assertNotIn("</script><script>alert", self.M.web_page("200").decode())
 
-class Settings(Base):
+class Chooser(Base):
     def P(self): return self.M.Plugin
-    def test_damaged_settings_are_set_aside_and_the_last_good_copy_used(self):
-        P = self.P(); a, b = json.dumps({"def": "1"}), json.dumps({"def": "2"})
+    def test_library_is_kept_in_its_own_file(self):
+        P = self.P()
         async def go():
-            self.assertTrue(await P.settings_save(P, a)); self.assertTrue(await P.settings_save(P, b)); put(self.data, "settings.json", '{"def": "2", bro')
-            self.assertEqual(json.loads(await P.settings_load(P)), {"def": "1"}); self.assertTrue(await P.settings_save(P, b)); self.assertEqual(json.loads(await P.settings_load(P)), {"def": "2"})
-        asyncio.run(go()); kept = [f for f in os.listdir(self.data) if f.startswith("settings.broken-")]; self.assertEqual(len(kept), 1)
-        with open(os.path.join(self.data, kept[0])) as f: self.assertEqual(f.read(), '{"def": "2", bro')
-    def test_damaged_with_no_copy_starts_fresh_but_keeps_the_file(self):
-        put(self.data, "settings.json", "garbage"); P = self.P(); self.assertEqual(asyncio.run(P.settings_load(P)), "{}"); self.assertTrue(any(f.startswith("settings.broken-") for f in os.listdir(self.data)))
-    def test_other_drive_items_are_skipped_not_retried(self):
-        real = os.stat; ino = real(os.path.join(self.ws, "100/clip é.mp4")).st_ino
-        class S:
-            def __init__(s, r): s.r = r
-            def __getattr__(s, k): return 999999 if k == "st_dev" else getattr(s.r, k)
-        self.M.os = type("O", (), {"__getattr__": lambda s, k: getattr(os, k), "stat": lambda s, p, **k: S(real(p, **k)) if real(p, **k).st_ino == ino and "dist" not in str(p) else real(p, **k)})()
-        d = os.path.join(self.plugin, "dist/workshop/431960"); r = self.M.mirror_sync([self.ws], d); self.assertEqual((r["other_drive"], r["errors"]), (1, 0)); self.assertFalse(os.path.exists(os.path.join(d, "100", "clip é.mp4"))); self.assertTrue(os.path.exists(os.path.join(d, "200", "sub", "index.html")))
+            self.assertTrue(await P.settings_save(P, '{"def": "1"}')); self.assertTrue(await P.chooser_save(P, json.dumps({"lib": [{"id": "100", "name": "é"}]})))
+            for bad in ("[]", "{nope", None, 5, "x" * (1024 * 1024 + 1)): self.assertFalse(await P.chooser_save(P, bad))
+            r = await P.wallpapers(P); await self.M.servers_stop(); return r, await P.settings_load(P)
+        r, s = asyncio.run(go()); self.assertEqual(r["saved"], {"lib": [{"id": "100", "name": "é"}]}); self.assertEqual(json.loads(s), {"def": "1"})
+        put(self.data, "chooser.json", "garbage"); self.assertEqual(self.M.chooser_read(), {})
+    def test_new_subscription_is_linked_at_once_and_marked_near(self):
+        self.M.scan_now(); L = {i["id"]: i for i in self.M.listing()["items"]}; self.assertTrue(L["100"]["near"]); self.assertTrue(os.path.samefile(os.path.join(self.plugin, "dist/workshop/431960/100/clip é.mp4"), os.path.join(self.ws, "100/clip é.mp4"))); self.assertFalse(L["200"]["near"]); self.assertFalse(L["300"]["near"])
+        put(self.ws, "101/project.json", json.dumps({"type": "video", "file": "n.mp4"})); put(self.ws, "101/n.mp4", "NEW"); self.M.scan_now(); self.assertTrue([i for i in self.M.listing()["items"] if i["id"] == "101"][0]["near"])
+    def test_a_replaced_file_is_not_near_until_linked_again(self):
+        self.M.scan_now(); p = os.path.join(self.ws, "100/clip é.mp4"); os.unlink(p); put(self.ws, "100/clip é.mp4", "UPDATED"); self.M._items, _ = self.M.scan([self.ws], []); self.assertFalse([i for i in self.M.listing()["items"] if i["id"] == "100"][0]["near"]); self.M.scan_now(); self.assertTrue([i for i in self.M.listing()["items"] if i["id"] == "100"][0]["near"])
     def test_backend_method_returns_everything_the_picker_needs(self):
         P = self.P()
         async def go():

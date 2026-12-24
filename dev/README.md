@@ -30,7 +30,8 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | fallback | 14 |
   | gamepage | 42 |
   | v326engine | 22 |
-  | v330 (list, picks, failures, web isolation, shuffle, the page, update notice) | 68 |
+  | v330 (library, pick, remove, tabs, cursor, start-up, web fence, shuffle, version line) | 69 |
+  | frozen (the wallpaper engine and backend are v3.2.7's, line for line) | 5 |
 
 - **Selector:**
 
@@ -42,7 +43,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | v327scene | 23 |
   | v327wp | 57 |
   | mirror (Python, plugin backend) | 11 |
-  | serve (Python, plugin backend: list, file servers, stills, options, settings recovery) | 26 |
+  | serve (Python, plugin backend: list, file servers, stills, options, library file) | 27 |
   | converter (Python: packages, video layers, finding Steam's things, output; needs ffmpeg) | 13 |
 
 - **compare** (`compare.test.js OLD NEW`): runs 7 identical jobs through both selectors' real buttons and compares every byte written. Use it with the same engine in both, to prove a selector-only change bakes identically.

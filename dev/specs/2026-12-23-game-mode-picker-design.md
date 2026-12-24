@@ -98,3 +98,17 @@ page). All old suites must stay green. On the Ally: the real page in Big Picture
 Checked in Steam's Big Picture on the Ally: every button, both windows, search, per-game picks, shuffle, a backend that
 dies and returns on another port, a web wallpaper kept away from Decky and the video port, 120 fps on
 Home and while scrolling the page. Not checked there: an SD card, a real sleep, the installed zip.
+
+## Revision 3 (Sea, 2026-12-24, after trying it on the Ally)
+
+Sea: "i should be able to pick and remove the all theme i have in library / when i open a plugin i saw the all wallpaper library i have /
+the next 3 tab is the vids webs and scence"; "there is no selected cursor when i use a controller"; "you didn't touch the main wall
+paper code from last version right ?? just add this choosing to the plugin".
+
+- **The engine is v3.2.7's again, line for line** (`tests/frozen_test.py`). The chooser (`patches/v330_chooser.js`) is one block that fills
+  the engine's library and calls its existing methods. Two methods are wrapped from outside: where a library file lives, and the fence
+  around web wallpapers. **Taken out again** because they changed the engine or its settings code: Steam's art coming back when a video
+  fails, retries, the damaged-settings repair, skipping SD-card items in the mirror.
+- **Library** replaces All and Favourites: it is what the panel opens with and the page's first tab. Using a wallpaper adds it. Its own file, `chooser.json`.
+- Workshop videos on the same drive play from Decky's address, as library videos always did, so they don't depend on the new servers.
+- **Cursor:** Steam's `div:focus { outline: none }` beat the outline. It is `!important` now, takes the Focus Highlight Color theme's colour, and moves to the neighbour after a removal.
