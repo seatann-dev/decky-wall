@@ -60,7 +60,7 @@ Every wallpaper you subscribe to in Wallpaper Engine shows up by itself, from ev
 | **Y** | More: use for the game, preview or change a web wallpaper's options, open its Workshop page |
 | **L1 / R1** | Next tab: Library, Videos, Web, Scenes |
 
-**Blur mature previews** hides pictures that Workshop marks as questionable or mature.
+**Theme** switches the page's colours: Black, Glass, Grey or Steam blue. **Blur mature previews** hides pictures that Workshop marks as questionable or mature.
 </details>
 
 <details>

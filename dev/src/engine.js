@@ -673,8 +673,8 @@ function lwBEApply(js){ try { var _G2 = (typeof globalThis !== "undefined" ? glo
 // Two methods are wrapped from outside, below: where a library file lives, and the fence around web wallpapers.
 var J = SP_JSX.jsx, LC_ROUTE = "/live-wallpaper", LC_CACHE = "live-wallpaper.chooser.v1", LC_VERSION = "3.3.0", LC_1337 = "http://localhost:1337/plugins/Live%20Wallpaper/dist/";
 // Saved (chooser.json): lib = your library [{id, name}], hide = library copies from the selector you removed, bk = the last
-// desktop bake seen, shuffle / own / sh = shuffling and your own choice underneath, blur, upd = the switches.
-var LC = { lib: [], hide: [], bk: null, shuffle: "off", own: "", sh: { day: "", id: "" }, blur: false, upd: true };
+// desktop bake seen, shuffle / own / sh = shuffling and your own choice underneath, blur, upd = the switches, look = the colours.
+var LC = { lib: [], hide: [], bk: null, shuffle: "off", own: "", sh: { day: "", id: "" }, blur: false, upd: true, look: "black" };
 var LW = { state: "loading", items: {}, media: "", web: "", folders: [], err: "" }; // what the backend found on this device
 var _lcSubs = [], _lcAsk = null, _lcKnown = {}, _lcBase = null, _lcTimer = 0, _lcTick = 0, _lcLast = "", _lcReady, _lcIsReady = new Promise(function (r) { _lcReady = r; });
 var lcWin = function () { return typeof window !== "undefined" ? window : globalThis; };
@@ -738,7 +738,7 @@ function lcTake(d) { // saved state, checked field by field
   if (!d || typeof d !== "object") return false;
   if (Array.isArray(d.lib)) LC.lib = d.lib.filter(function (x) { if (!x || !okId(x.id) || dup[x.id]) return false; dup[x.id] = 1; return true; }).map(function (x) { return { id: x.id, name: str(x.name) ? x.name.slice(0, 200) : x.id }; }).slice(0, 1000);
   if (Array.isArray(d.hide)) LC.hide = d.hide.filter(okId); if (str(d.bk)) LC.bk = d.bk; if (d.shuffle === "day" || d.shuffle === "wake" || d.shuffle === "off") LC.shuffle = d.shuffle;
-  if (str(d.own)) LC.own = d.own; if (d.sh && str(d.sh.id)) LC.sh = { day: String(d.sh.day || ""), id: d.sh.id }; if (typeof d.blur === "boolean") LC.blur = d.blur; if (typeof d.upd === "boolean") LC.upd = d.upd;
+  if (str(d.own)) LC.own = d.own; if (d.sh && str(d.sh.id)) LC.sh = { day: String(d.sh.day || ""), id: d.sh.id }; if (typeof d.blur === "boolean") LC.blur = d.blur; if (typeof d.upd === "boolean") LC.upd = d.upd; if (str(d.look) && LC_LOOKS.hasOwnProperty(d.look)) LC.look = d.look;
   return true;
 }
 function lcBakeKey() { if (!PAYLOAD.type) return ""; var k = _lcBakeRaw, h = 5381; for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return "b" + h.toString(36); }
@@ -827,15 +827,23 @@ function lcUpdateCheck() {
 // ---- screens ----
 var LP = { tab: "lib", q: "", sort: "new", n: 60, target: "main", game: "", gname: "", focus: "", prev: "", busy: false, auto: true, first: "" };
 var LC_TABS = [["lib", "Library"], ["video", "Videos"], ["web", "Web"], ["scene", "Scenes"]];
-// The cursor: Steam's own "div:focus { outline: none }" is stronger than a plain class, hence !important. It takes the colour of
-// the "Focus Highlight Color" theme when that is on.
-var LC_CUR = "var(--flangrande-base-highlight-color,#fff)";
-var LC_CSS = ".lwp-card{position:relative;border-radius:6px;background:#1a232c;color:#fff;display:flex;flex-direction:column;scroll-margin:16px 0 28px;transition:transform .12s ease}"
-  + ".lwp-card.gpfocus,.lwp-card:hover{outline:4px solid " + LC_CUR + "!important;outline-offset:2px!important;box-shadow:0 0 0 2px #000,0 6px 26px rgba(0,0,0,.7)!important;transform:scale(1.045);z-index:5}"
-  + ".lwp-card.gpfocus .lwp-name{background:#fff;color:#0e141b}.lwp-pic{position:relative;width:100%;aspect-ratio:16/9;background:#0e141b;overflow:hidden;border-radius:6px 6px 0 0}"
+// Colours: four looks, picked on the page or in Quick Access. Each is only a set of values for the styles below.
+var LC_LOOKS = {
+  black: { name: "Black", veil: "linear-gradient(90deg,rgba(0,0,0,.93),rgba(0,0,0,.82))", btn: "#161616", btnt: "#e6e6e6", sel: "#fff", selt: "#000", card: "#0b0b0b", edge: "#2a2a2a", text: "#e6e6e6", cur: "#fff", tag: "rgba(0,0,0,.85)" },
+  glass: { name: "Glass", veil: "linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,.26))", btn: "rgba(0,0,0,.55)", btnt: "#fff", sel: "rgba(255,255,255,.94)", selt: "#000", card: "rgba(0,0,0,.62)", edge: "rgba(255,255,255,.16)", text: "#fff", cur: "#fff", tag: "rgba(0,0,0,.8)" },
+  grey: { name: "Grey", veil: "linear-gradient(90deg,rgba(22,22,24,.95),rgba(22,22,24,.86))", btn: "#34343a", btnt: "#f0f0f2", sel: "#d9d9de", selt: "#17171a", card: "#26262b", edge: "#26262b", text: "#ececf0", cur: "#fff", tag: "rgba(18,18,20,.86)" },
+  blue: { name: "Steam blue", veil: "linear-gradient(90deg,rgba(14,20,27,.94),rgba(14,20,27,.84))", btn: "#23262e", btnt: "#dcdedf", sel: "#1a9fff", selt: "#fff", card: "#171d25", edge: "#171d25", text: "#dcdedf", cur: "#1a9fff", tag: "rgba(14,20,27,.88)" }
+};
+function lcLook() { var l = LC_LOOKS[LC.look] || LC_LOOKS.black, v = {}; for (var k in l) if (k !== "name") v["--lw-" + k] = l[k]; return v; }
+function lcSetLook(k) { if (!LC_LOOKS.hasOwnProperty(k)) return; LC.look = k; lcSave(); lcPing(); }
+// The cursor: Steam's own "div:focus { outline: none }" is stronger than a plain class, hence !important.
+var LC_CSS = ".lwp-card{position:relative;border-radius:6px;background:var(--lw-card,#0b0b0b);color:var(--lw-text,#fff);box-shadow:0 0 0 1px var(--lw-edge,#2a2a2a);display:flex;flex-direction:column;scroll-margin:16px 0 28px;transition:transform .12s ease}"
+  + ".lwp-card.gpfocus,.lwp-card:hover{outline:4px solid var(--lw-cur,#fff)!important;outline-offset:2px!important;box-shadow:0 0 0 2px #000,0 6px 26px rgba(0,0,0,.7)!important;transform:scale(1.045);z-index:5}"
+  + ".lwp-card.gpfocus .lwp-name{background:var(--lw-cur,#fff);color:#000}.lwp-pic{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:6px 6px 0 0}"
   + ".lwp-pic img,.lwp-pic video{width:100%;height:100%;object-fit:cover;display:block}.lwp-off{opacity:.5}.lwp-name{padding:7px 9px 8px;font-size:14px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:0 0 6px 6px}"
-  + ".lwp-tag{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;flex-wrap:wrap}.lwp-tag span{background:rgba(0,0,0,.8);padding:1px 7px;border-radius:3px;font-size:12px;line-height:17px}.lwp-tag .lwp-on{background:#fff;color:#000;font-weight:700}"
-  + ".lwp-bar .DialogButton{min-width:0;width:auto;padding:8px 14px}.lwp-bar .lwp-sel:not(.gpfocus){background:#dfe7ee!important;color:#0e141b!important}.lwp-bar .DialogButton.gpfocus{background:#fff!important;color:#0e141b!important;outline:4px solid " + LC_CUR + "!important;outline-offset:2px!important}"
+  + ".lwp-tag{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;flex-wrap:wrap}.lwp-tag span{background:var(--lw-tag,rgba(0,0,0,.85));color:#fff;padding:1px 7px;border-radius:3px;font-size:12px;line-height:17px}.lwp-tag .lwp-on{background:#fff;color:#000;font-weight:700}"
+  + ".lwp-bar .DialogButton{min-width:0;width:auto;padding:8px 14px;background:var(--lw-btn,#161616)!important;color:var(--lw-btnt,#fff)!important}.lwp-bar .lwp-sel{background:var(--lw-sel,#fff)!important;color:var(--lw-selt,#000)!important}"
+  + ".lwp-bar .DialogButton.gpfocus{background:var(--lw-cur,#fff)!important;color:#000!important;outline:4px solid var(--lw-cur,#fff)!important;outline-offset:2px!important;box-shadow:0 0 0 2px #000!important}.lwp-bar input{background:var(--lw-btn,#161616)!important;color:var(--lw-btnt,#fff)!important}.lwp-bar input:focus{outline:4px solid var(--lw-cur,#fff)!important;outline-offset:2px!important}"
   + ".lwp-hush img,.lwp-hush video{filter:blur(22px) saturate(.5);transform:scale(1.15)}.lwp-qam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:6px 4px}.lwp-qam .lwp-name{padding:4px 6px 5px;font-size:12px;line-height:15px}.lwp-qam .lwp-tag span{font-size:10px;line-height:14px;padding:0 5px}";
 // Button hints, with Steam's own pictures for the controller in use. They stand in the page itself, because some themes hide
 // Steam's footer, where hints normally are (Art Hero's "no footer").
@@ -851,7 +859,7 @@ function lcPad() {
 function lcHints(list, small) { // list: [["a", "Use"], ["lr", "Tabs"]]
   var pad = lcPad(), px = small ? "18px" : "24px", say = { a: "A", x: "X", y: "Y", l: "LB", r: "RB" };
   var pic = function (k) { return J("img", { key: k, src: "https://steamloopback.host/steaminputglyphs/" + pad[k] + ".svg", alt: say[k], style: { width: px, height: px, display: "block" } }); };
-  return J("div", { key: "hints", className: "lwp-hints", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: small ? "4px 10px" : "6px 16px", fontSize: small ? "12px" : "14px", color: "#dfe7ee", whiteSpace: "nowrap", padding: small ? "2px 0" : "0 6px" }, children: list.map(function (h) {
+  return J("div", { key: "hints", className: "lwp-hints", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: small ? "4px 10px" : "6px 16px", fontSize: small ? "12px" : "14px", color: "#fff", textShadow: "0 1px 3px #000,0 0 8px rgba(0,0,0,.7)", whiteSpace: "nowrap", padding: small ? "2px 0" : "0 6px" }, children: list.map(function (h) {
     return J("span", { key: h[0], style: { display: "inline-flex", alignItems: "center", gap: "5px" }, children: h[0].split("").map(pic).concat([J("span", { key: "t", children: h[1] })]) }); }) });
 }
 function lcClose() { try { DFL.Navigation.CloseSideMenus(); } catch (e) { } }
@@ -932,7 +940,7 @@ function LcPreview() {
   SP_REACT.useEffect(function () { var t = 0; lcFocusPing = function () { clearTimeout(t); t = setTimeout(function () { set(LP.focus); }, 500); b(function (x) { return x + 1; }); }; var off = lcSub(function () { b(function (x) { return x + 1; }); }); return function () { clearTimeout(t); lcFocusPing = function () { }; off(); LP.prev = ""; }; }, []);
   var it = LW.items[LP.prev || id], e = it && lcEntry(it), full = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", border: 0, pointerEvents: "none" }, kid = null, u = e && injector.libItemUrl(e.file);
   if (e && !gameRunning() && !(LC.blur && it.adult && LP.prev !== it.id)) { if (e.type === "video") kid = J("video", { key: u, src: u, autoPlay: true, muted: true, loop: true, playsInline: true, style: full }); else if (LP.prev === it.id) kid = J("iframe", { key: u, src: u, sandbox: "allow-scripts allow-same-origin", style: full }); }
-  return J("div", { style: { position: "absolute", inset: 0, overflow: "hidden", background: "#0e141b", zIndex: 0 }, children: [kid, J("div", { key: "d", style: { position: "absolute", inset: 0, background: LP.prev ? "transparent" : "linear-gradient(90deg,rgba(14,20,27,.86),rgba(14,20,27,.62))" } })] });
+  return J("div", { style: { position: "absolute", inset: 0, overflow: "hidden", background: "#000", zIndex: 0 }, children: [kid, J("div", { key: "d", style: { position: "absolute", inset: 0, background: LP.prev ? "transparent" : "var(--lw-veil)" } })] });
 }
 function LcPage() {
   var bump = SP_REACT.useState(0)[1], re = function () { bump(function (x) { return x + 1; }); }, root = SP_REACT.useRef(null);
@@ -947,14 +955,14 @@ function LcPage() {
   else if (!v.list.length) body = J("div", { children: [J("div", { key: "a", style: { margin: "20px 0", maxWidth: "60ch" }, children: LP.q ? "Nothing matches \u201c" + LP.q + "\u201d." : LP.tab === "lib" ? "Your library is empty. Open Videos, Web or Scenes (R1), then press A to use a wallpaper or X to add it here." : "Nothing here yet. Subscribe to some in Wallpaper Engine\u2019s Workshop, or put MP4 files in Videos/Decky.wall." }),
     LP.q ? J(B, { key: "b", onClick: function () { go({ q: "" }); }, children: "Clear the search" }) : LP.tab === "lib" ? J(B, { key: "b", onClick: function () { go({ tab: "video", auto: true }); }, children: "Open Videos" }) : J(B, { key: "b", onClick: function () { DFL.Navigation.NavigateToExternalWeb("https://steamcommunity.com/app/431960/workshop/"); }, children: "Open the Workshop" })] });
   else { var cu = lcCurrent(LP.target); LP.first = v.list.slice(0, LP.n).some(function (i) { return i.id === cu; }) ? cu : v.list[0].id; body = J(DFL.Focusable, { "flow-children": "grid", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(210px,1fr))", gap: "16px" }, children: v.list.slice(0, LP.n).map(function (it) { return lcCard(it, { target: LP.target, onFocus: focus, lib: LP.tab === "lib", game: LP.game, gname: LP.gname }); }) }); }
-  return J("div", { ref: root, style: { position: "absolute", inset: 0, overflow: "hidden" }, children: [J("style", { key: "css", children: LC_CSS }), J(LcPreview, { key: "bg" }),
+  return J("div", { ref: root, style: Object.assign({ position: "absolute", inset: 0, overflow: "hidden" }, lcLook()), children: [J("style", { key: "css", children: LC_CSS }), J(LcPreview, { key: "bg" }),
     J(DFL.Focusable, { key: "pg", actionDescriptionMap: { 5: "Previous tab", 6: "Next tab" }, onButtonDown: function (e) { var b = e && e.detail && e.detail.button; if (b === 5) step(-1); else if (b === 6) step(1); }, style: { position: "absolute", inset: "40px 0 40px 0", display: "flex", flexDirection: "column", paddingTop: "16px", zIndex: 1 }, children: [ // tabs, tools and hints stay; only the wallpapers scroll
       J("div", { key: "top", style: { flex: "none", padding: "0 2.4vw" }, children: [
       J(DFL.Focusable, { key: "f", className: "lwp-bar lwp-tabs", "flow-children": "horizontal", style: row, children: LC_TABS.map(function (t) { return btn(t[0], LP.tab === t[0], t[1] + " " + v.counts[t[0]], function () { go({ tab: t[0], q: "" }); }); }) }),
       J(DFL.Focusable, { key: "s", className: "lwp-bar", "flow-children": "horizontal", style: row, children: (LP.game && settings.perGame !== false ? [btn("main", LP.target === "main", "For Home (main)", function () { go({ target: "main" }); }), btn("game", LP.target === LP.game, "For " + LP.gname, function () { go({ target: LP.game }); })] : []).concat([
         J("div", { key: "q", style: { flex: "1 1 200px", maxWidth: "360px" }, children: J(DFL.TextField, { value: LP.q, placeholder: "Search", "aria-label": "Search wallpapers", bShowClearAction: true, onChange: function (e) { go({ q: String((e && e.target && e.target.value) || "") }); } }) }),
         btn("sort", false, LP.sort === "name" ? "Sorted by name" : "Newest first", function () { go({ sort: LP.sort === "name" ? "new" : "name" }); }), btn("re", false, LP.busy ? "Looking\u2026" : "Refresh", function () { if (LP.busy) return; go({ busy: true }); lcLoad().then(function () { go({ busy: false }); }); }),
-        btn("bl", LC.blur, "Blur mature previews", function () { LC.blur = !LC.blur; lcSave(); re(); }), btn("fo", false, "Own videos", function () { DFL.showModal(J(LcFolders, {})); }),
+        btn("lk", false, "Theme: " + (LC_LOOKS[LC.look] || LC_LOOKS.black).name, function () { var k = Object.keys(LC_LOOKS); lcSetLook(k[(k.indexOf(LC.look) + 1) % k.length]); }), btn("bl", LC.blur, "Blur mature previews", function () { LC.blur = !LC.blur; lcSave(); re(); }), btn("fo", false, "Own videos", function () { DFL.showModal(J(LcFolders, {})); }),
         lcHints([["a", "Use"], ["x", LP.tab === "lib" ? "Remove" : "Add to library"], ["y", "More"], ["lr", "Tabs"]])]) })] }),
       J("div", { key: "b", className: "lwp-scroll", style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 2.4vw 30px" }, children: [J("div", { key: "g", children: body }), v.list.length > LP.n ? J(B, { key: "m", style: { marginTop: "16px" }, onClick: function () { go({ n: LP.n + 60 }); }, children: "Show more (" + (v.list.length - LP.n) + ")" }) : null] })] })] });
 }
@@ -964,7 +972,7 @@ function lcPanel(s, defMode, setDefMode) {
   if (LC.upd && lcNewer(_lcUp.tag, LC_VERSION)) row("up", J(DFL.ButtonItem, { layout: "below", description: "Your library and settings are kept.", onClick: function () { try { DFL.Navigation.NavigateToExternalWeb("https://github.com/seatann-dev/decky-wall/releases/latest"); } catch (e) { } lcClose(); }, children: "Decky.wall " + _lcUp.tag + " is out" }));
   row("head", J(DFL.Field, { label: "My library \u00b7 " + list.length, focusable: false, description: list.length ? J("div", { children: [lcHints([["a", "Use"], ["x", "Remove"], ["y", "More"]], true), per ? J("div", { key: "for", children: "Choosing for " + (forGame ? g.name : "Home (main)") }) : null] }) : (LW.state === "none" ? "Install the latest plugin zip to choose wallpapers here." : "Empty. Add wallpapers below.") }));
   if (per) row("def", J(DFL.ToggleField, { label: "Set as Home default", description: (defMode ? "Choosing sets your main (Home) wallpaper" : "Choosing is for the focused game"), checked: defMode, onChange: setDefMode }));
-  if (list.length) row("grid", J(DFL.Focusable, { className: "lwp-qam", "flow-children": "grid", children: list.map(function (it) { return lcCard(it, { target: target, lib: true, game: g.id, gname: g.name }); }) }));
+  if (list.length) row("grid", J(DFL.Focusable, { className: "lwp-qam", style: lcLook(), "flow-children": "grid", children: list.map(function (it) { return lcCard(it, { target: target, lib: true, game: g.id, gname: g.name }); }) }));
   row("css", J("style", { children: LC_CSS }));
   if (forGame) { var own = lcCurrent(g.id); if (own) row("dflt", J(DFL.ButtonItem, { layout: "below", onClick: function () { lcAssign(g.id, "default"); lcPing(); }, children: s.allGames === false ? "Default (game art)" : "Back to the main wallpaper" })); if (own !== "off" && s.allGames !== false) row("off", J(DFL.ButtonItem, { layout: "below", onClick: function () { lcAssign(g.id, "off"); lcPing(); }, children: "Off (show game art)" })); }
   else if (PAYLOAD.type) row("baked", J(DFL.ButtonItem, { layout: "below", onClick: function () { lcPick("baked", "main"); }, children: (injector._homeDefId ? "" : "\u2713 ") + "From the desktop" + (PAYLOAD.title ? ": " + PAYLOAD.title : "") }));
@@ -973,6 +981,7 @@ function lcPanel(s, defMode, setDefMode) {
 }
 function lcMore() { // at the bottom of the panel
   var P = DFL.PanelSectionRow; return [J(P, { key: "sh", children: J(DFL.DropdownItem, { label: "Shuffle my library", description: LC.shuffle !== "off" && lcLibrary().length < 2 ? "Add at least two wallpapers first" : undefined, rgOptions: [{ data: "off", label: "Off" }, { data: "day", label: "Every day" }, { data: "wake", label: "Each time it wakes" }], selectedOption: LC.shuffle, onChange: function (o) { lcSetShuffle(o.data); } }) }),
+    J(P, { key: "look", children: J(DFL.DropdownItem, { label: "Theme of this page", rgOptions: Object.keys(LC_LOOKS).map(function (k) { return { data: k, label: LC_LOOKS[k].name }; }), selectedOption: LC.look, onChange: function (o) { lcSetLook(o.data); } }) }),
     J(P, { key: "upd", children: J(DFL.ToggleField, { label: "Tell me about new versions", description: "Asks GitHub once a day when you open this panel. Never installs anything.", checked: LC.upd, onChange: function (v) { LC.upd = v; lcSave(); lcPing(); } }) })];
 }
 function lcRegister() { globalThis.__LW_PAGE = LcPage; try { api.routerHook.addRoute(LC_ROUTE, function () { return J(globalThis.__LW_PAGE, {}); }, { exact: true }); } catch (e) { console.error(LOG, "chooser page", e); } } // Decky keeps a page's first component: always hand over to the newest
