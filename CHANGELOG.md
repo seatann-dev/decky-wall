@@ -4,6 +4,7 @@
 - **Your library, right where you open the plugin.** Quick Access → Live Wallpaper starts with all the wallpapers in your library. **A** uses one, **X** removes it. Removing one that is in use asks first and says where; the wallpaper itself stays in Steam.
 - **Choose wallpaper** opens a full page for the controller: **Library**, then **Videos**, **Web** and **Scenes**, with everything on the device.
   - The highlighted video plays behind the page. **A** uses it, **X** adds it to your library or removes it, **Y** has more, **L1/R1** switch tabs.
+  - Button hints with the pictures of the controller you use, on the page and above your library.
   - Search, sorting, and **Blur mature previews**. Web wallpapers' own options (colours, sliders, switches) can be changed there.
   - Finds every Steam library, SD cards included. Your own MP4 and WebM files work too, without Wallpaper Engine: put them in `~/Videos/Decky.wall`, or add a folder.
 - **The wallpaper engine itself is v3.2.7's, unchanged.** Choosing is a separate piece on top; a test compares every line.

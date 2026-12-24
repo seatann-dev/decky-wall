@@ -30,7 +30,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | fallback | 14 |
   | gamepage | 42 |
   | v326engine | 22 |
-  | v330 (library, pick, remove, tabs, cursor, start-up, web fence, shuffle, version line) | 69 |
+  | v330 (library, pick, remove, tabs, cursor, button hints, start-up, web fence, shuffle, version line) | 81 |
   | frozen (the wallpaper engine and backend are v3.2.7's, line for line) | 5 |
 
 - **Selector:**

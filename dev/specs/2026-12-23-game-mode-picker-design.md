@@ -111,4 +111,6 @@ paper code from last version right ?? just add this choosing to the plugin".
   fails, retries, the damaged-settings repair, skipping SD-card items in the mirror.
 - **Library** replaces All and Favourites: it is what the panel opens with and the page's first tab. Using a wallpaper adds it. Its own file, `chooser.json`.
 - Workshop videos on the same drive play from Decky's address, as library videos always did, so they don't depend on the new servers.
+- **Button hints** (Sea: "we forget buttons hint", "make it next to owns video"): right after **Own videos** and above the library in Quick Access, drawn with
+  Steam's own glyphs for the controller in use. Steam's footer already had them, but the Art Hero theme's "no footer" option hides it. The tabs, tools and hints stay in place; only the wallpapers scroll.
 - **Cursor:** Steam's `div:focus { outline: none }` beat the outline. It is `!important` now, takes the Focus Highlight Color theme's colour, and moves to the neighbour after a removal.

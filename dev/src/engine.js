@@ -830,13 +830,30 @@ var LC_TABS = [["lib", "Library"], ["video", "Videos"], ["web", "Web"], ["scene"
 // The cursor: Steam's own "div:focus { outline: none }" is stronger than a plain class, hence !important. It takes the colour of
 // the "Focus Highlight Color" theme when that is on.
 var LC_CUR = "var(--flangrande-base-highlight-color,#fff)";
-var LC_CSS = ".lwp-card{position:relative;border-radius:6px;background:#1a232c;color:#fff;display:flex;flex-direction:column;scroll-margin:130px 0 80px;transition:transform .12s ease}"
+var LC_CSS = ".lwp-card{position:relative;border-radius:6px;background:#1a232c;color:#fff;display:flex;flex-direction:column;scroll-margin:16px 0 28px;transition:transform .12s ease}"
   + ".lwp-card.gpfocus,.lwp-card:hover{outline:4px solid " + LC_CUR + "!important;outline-offset:2px!important;box-shadow:0 0 0 2px #000,0 6px 26px rgba(0,0,0,.7)!important;transform:scale(1.045);z-index:5}"
   + ".lwp-card.gpfocus .lwp-name{background:#fff;color:#0e141b}.lwp-pic{position:relative;width:100%;aspect-ratio:16/9;background:#0e141b;overflow:hidden;border-radius:6px 6px 0 0}"
   + ".lwp-pic img,.lwp-pic video{width:100%;height:100%;object-fit:cover;display:block}.lwp-off{opacity:.5}.lwp-name{padding:7px 9px 8px;font-size:14px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:0 0 6px 6px}"
   + ".lwp-tag{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;flex-wrap:wrap}.lwp-tag span{background:rgba(0,0,0,.8);padding:1px 7px;border-radius:3px;font-size:12px;line-height:17px}.lwp-tag .lwp-on{background:#fff;color:#000;font-weight:700}"
   + ".lwp-bar .DialogButton{min-width:0;width:auto;padding:8px 14px}.lwp-bar .lwp-sel:not(.gpfocus){background:#dfe7ee!important;color:#0e141b!important}.lwp-bar .DialogButton.gpfocus{background:#fff!important;color:#0e141b!important;outline:4px solid " + LC_CUR + "!important;outline-offset:2px!important}"
   + ".lwp-hush img,.lwp-hush video{filter:blur(22px) saturate(.5);transform:scale(1.15)}.lwp-qam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:6px 4px}.lwp-qam .lwp-name{padding:4px 6px 5px;font-size:12px;line-height:15px}.lwp-qam .lwp-tag span{font-size:10px;line-height:14px;padding:0 5px}";
+// Button hints, with Steam's own pictures for the controller in use. They stand in the page itself, because some themes hide
+// Steam's footer, where hints normally are (Art Hero's "no footer").
+function lcPad() {
+  var t = 0; try { var S = lcWin().ControllerStore, l = (S && S.GetControllers()) || [], n = S && S.m_nLastValidActiveControllerIndex, c = l.filter(function (x) { return x.nControllerIndex === n; })[0] || l[0]; t = (c && c.eControllerType) || 0; } catch (e) { }
+  if (t === 33 || t === 34) return { a: "ps_color_button_x", x: "ps_color_button_square", y: "ps_color_button_triangle", l: "ps4_l1", r: "ps4_r1" };
+  if (t === 45 || t === 48) return { a: "ps_button_x", x: "ps_button_square", y: "ps_button_triangle", l: "ps5_l1", r: "ps5_r1" };
+  if (t === 41) return { a: "shared_button_b", x: "shared_button_y", y: "shared_button_x", l: "switchpro_l", r: "switchpro_r" };
+  if (t === 38 || t === 39 || t === 40 || t === 51) return { a: "shared_button_a", x: "shared_button_x", y: "shared_button_y", l: "switchpro_l", r: "switchpro_r" };
+  if (t === 4 || t === 49 || t >= 100) return { a: "shared_button_a", x: "shared_button_x", y: "shared_button_y", l: "sd_l1", r: "sd_r1" }; // Steam Deck and its relatives
+  return { a: "shared_color_button_a", x: "shared_color_button_x", y: "shared_color_button_y", l: "xbox_lb", r: "xbox_rb" };
+}
+function lcHints(list, small) { // list: [["a", "Use"], ["lr", "Tabs"]]
+  var pad = lcPad(), px = small ? "18px" : "24px", say = { a: "A", x: "X", y: "Y", l: "LB", r: "RB" };
+  var pic = function (k) { return J("img", { key: k, src: "https://steamloopback.host/steaminputglyphs/" + pad[k] + ".svg", alt: say[k], style: { width: px, height: px, display: "block" } }); };
+  return J("div", { key: "hints", className: "lwp-hints", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: small ? "4px 10px" : "6px 16px", fontSize: small ? "12px" : "14px", color: "#dfe7ee", whiteSpace: "nowrap", padding: small ? "2px 0" : "0 6px" }, children: list.map(function (h) {
+    return J("span", { key: h[0], style: { display: "inline-flex", alignItems: "center", gap: "5px" }, children: h[0].split("").map(pic).concat([J("span", { key: "t", children: h[1] })]) }); }) });
+}
 function lcClose() { try { DFL.Navigation.CloseSideMenus(); } catch (e) { } }
 function lcThumb(id) { var it = LW.items[id], b; if (it && it.prev && LW.media) return LW.media + "/t/" + id + "?v=" + it.added; b = lcBaked().filter(function (x) { return x.id === id; })[0]; return b ? LC_1337 + "wp/" + id + ".jpg" + (b.tv ? "?v=" + b.tv : "") : ""; }
 function lcGame() { var id = lwRouteAppId() || (injector.focusAppId ? String(injector.focusAppId) : ""); return { id: id, name: id ? ((id === String(injector.focusAppId) && injector.focusName) || appName(id) || "app " + id) : "" }; }
@@ -931,19 +948,21 @@ function LcPage() {
     LP.q ? J(B, { key: "b", onClick: function () { go({ q: "" }); }, children: "Clear the search" }) : LP.tab === "lib" ? J(B, { key: "b", onClick: function () { go({ tab: "video", auto: true }); }, children: "Open Videos" }) : J(B, { key: "b", onClick: function () { DFL.Navigation.NavigateToExternalWeb("https://steamcommunity.com/app/431960/workshop/"); }, children: "Open the Workshop" })] });
   else { var cu = lcCurrent(LP.target); LP.first = v.list.slice(0, LP.n).some(function (i) { return i.id === cu; }) ? cu : v.list[0].id; body = J(DFL.Focusable, { "flow-children": "grid", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(210px,1fr))", gap: "16px" }, children: v.list.slice(0, LP.n).map(function (it) { return lcCard(it, { target: LP.target, onFocus: focus, lib: LP.tab === "lib", game: LP.game, gname: LP.gname }); }) }); }
   return J("div", { ref: root, style: { position: "absolute", inset: 0, overflow: "hidden" }, children: [J("style", { key: "css", children: LC_CSS }), J(LcPreview, { key: "bg" }),
-    J(DFL.Focusable, { key: "pg", onButtonDown: function (e) { var b = e && e.detail && e.detail.button; if (b === 5) step(-1); else if (b === 6) step(1); }, style: { position: "absolute", inset: "40px 0 40px 0", overflowY: "auto", padding: "18px 2.4vw 30px", zIndex: 1 }, children: [
+    J(DFL.Focusable, { key: "pg", actionDescriptionMap: { 5: "Previous tab", 6: "Next tab" }, onButtonDown: function (e) { var b = e && e.detail && e.detail.button; if (b === 5) step(-1); else if (b === 6) step(1); }, style: { position: "absolute", inset: "40px 0 40px 0", display: "flex", flexDirection: "column", paddingTop: "16px", zIndex: 1 }, children: [ // tabs, tools and hints stay; only the wallpapers scroll
+      J("div", { key: "top", style: { flex: "none", padding: "0 2.4vw" }, children: [
       J(DFL.Focusable, { key: "f", className: "lwp-bar lwp-tabs", "flow-children": "horizontal", style: row, children: LC_TABS.map(function (t) { return btn(t[0], LP.tab === t[0], t[1] + " " + v.counts[t[0]], function () { go({ tab: t[0], q: "" }); }); }) }),
       J(DFL.Focusable, { key: "s", className: "lwp-bar", "flow-children": "horizontal", style: row, children: (LP.game && settings.perGame !== false ? [btn("main", LP.target === "main", "For Home (main)", function () { go({ target: "main" }); }), btn("game", LP.target === LP.game, "For " + LP.gname, function () { go({ target: LP.game }); })] : []).concat([
         J("div", { key: "q", style: { flex: "1 1 200px", maxWidth: "360px" }, children: J(DFL.TextField, { value: LP.q, placeholder: "Search", "aria-label": "Search wallpapers", bShowClearAction: true, onChange: function (e) { go({ q: String((e && e.target && e.target.value) || "") }); } }) }),
         btn("sort", false, LP.sort === "name" ? "Sorted by name" : "Newest first", function () { go({ sort: LP.sort === "name" ? "new" : "name" }); }), btn("re", false, LP.busy ? "Looking\u2026" : "Refresh", function () { if (LP.busy) return; go({ busy: true }); lcLoad().then(function () { go({ busy: false }); }); }),
-        btn("bl", LC.blur, "Blur mature previews", function () { LC.blur = !LC.blur; lcSave(); re(); }), btn("fo", false, "Own videos", function () { DFL.showModal(J(LcFolders, {})); })]) }),
-      J("div", { key: "b", children: body }), v.list.length > LP.n ? J(B, { key: "m", style: { marginTop: "16px" }, onClick: function () { go({ n: LP.n + 60 }); }, children: "Show more (" + (v.list.length - LP.n) + ")" }) : null] })] });
+        btn("bl", LC.blur, "Blur mature previews", function () { LC.blur = !LC.blur; lcSave(); re(); }), btn("fo", false, "Own videos", function () { DFL.showModal(J(LcFolders, {})); }),
+        lcHints([["a", "Use"], ["x", LP.tab === "lib" ? "Remove" : "Add to library"], ["y", "More"], ["lr", "Tabs"]])]) })] }),
+      J("div", { key: "b", className: "lwp-scroll", style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 2.4vw 30px" }, children: [J("div", { key: "g", children: body }), v.list.length > LP.n ? J(B, { key: "m", style: { marginTop: "16px" }, onClick: function () { go({ n: LP.n + 60 }); }, children: "Show more (" + (v.list.length - LP.n) + ")" }) : null] })] })] });
 }
 // Quick Access: your whole library, right at the top. A uses, X removes.
 function lcPanel(s, defMode, setDefMode) {
   var P = DFL.PanelSectionRow, per = s.perGame !== false, g = lcGame(), forGame = per && !defMode && g.id, target = forGame ? g.id : "main", list = lcLibrary(), out = [], row = function (key, kid) { out.push(J(P, { key: key, children: kid })); };
   if (LC.upd && lcNewer(_lcUp.tag, LC_VERSION)) row("up", J(DFL.ButtonItem, { layout: "below", description: "Your library and settings are kept.", onClick: function () { try { DFL.Navigation.NavigateToExternalWeb("https://github.com/seatann-dev/decky-wall/releases/latest"); } catch (e) { } lcClose(); }, children: "Decky.wall " + _lcUp.tag + " is out" }));
-  row("head", J(DFL.Field, { label: "My library \u00b7 " + list.length, focusable: false, description: list.length ? "A uses, X removes" + (per ? ", for " + (forGame ? g.name : "Home (main)") : "") : (LW.state === "none" ? "Install the latest plugin zip to choose wallpapers here." : "Empty. Add wallpapers below.") }));
+  row("head", J(DFL.Field, { label: "My library \u00b7 " + list.length, focusable: false, description: list.length ? J("div", { children: [lcHints([["a", "Use"], ["x", "Remove"], ["y", "More"]], true), per ? J("div", { key: "for", children: "Choosing for " + (forGame ? g.name : "Home (main)") }) : null] }) : (LW.state === "none" ? "Install the latest plugin zip to choose wallpapers here." : "Empty. Add wallpapers below.") }));
   if (per) row("def", J(DFL.ToggleField, { label: "Set as Home default", description: (defMode ? "Choosing sets your main (Home) wallpaper" : "Choosing is for the focused game"), checked: defMode, onChange: setDefMode }));
   if (list.length) row("grid", J(DFL.Focusable, { className: "lwp-qam", "flow-children": "grid", children: list.map(function (it) { return lcCard(it, { target: target, lib: true, game: g.id, gname: g.name }); }) }));
   row("css", J("style", { children: LC_CSS }));
