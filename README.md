@@ -31,10 +31,10 @@
 | **Where it plays** | Behind the Steam **Game Mode** Home screen (the gamepad UI, not the KDE desktop) |
 | **Wallpapers** | 🎬 **Video**: works &nbsp;·&nbsp; 🌐 **Web**: experimental, many work &nbsp;·&nbsp; 🎨 **Scene**: works once converted to video |
 | **You need** | [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) · Wallpaper Engine with wallpapers you subscribe to, or your own MP4/WebM videos |
-| **Tested on** | ROG Xbox Ally X (Bazzite): by me · Steam Deck OLED: confirmed by a user · Decky for Windows: reported working by a user, untested by me |
+| **Tested on** | ROG Xbox Ally X (Bazzite) and Steam Deck LCD (SteamOS): by me · Steam Deck OLED: confirmed by a user · Decky for Windows: reported working by a user, untested by me |
 | **Your files** | Ships no wallpapers. It plays ones from *your own* Workshop folders and video folders, on your own device. Open source (MIT) |
 
-> **New in v3.3.0:** **Choose wallpapers in Game Mode**, with the controller: keep a library of the ones you like, pick and remove them right in Quick Access, and browse every video, web and converted scene wallpaper on the device. No desktop, no browser, nothing copied. [Changelog](./CHANGELOG.md)
+> **New in v3.3.1:** no more black Home on the Steam Deck when Steam can't play a video: the game's art comes back, and the wallpaper returns once it plays. **New in v3.3.0:** **Choose wallpapers in Game Mode**, with the controller: keep a library of the ones you like, pick and remove them right in Quick Access, and browse every video, web and converted scene wallpaper on the device. No desktop, no browser, nothing copied. [Changelog](./CHANGELOG.md)
 
 ## Quick start
 
