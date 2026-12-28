@@ -617,6 +617,41 @@ class LiveInjector {
     catch { } }
 }
 
+// ==== Wallpaper videos that fail (v3.3.1) ====
+// Steam on Linux can keep H.264 (most mp4 files) locked until something calls its own SteamClient.RemotePlay.UnlockH264().
+// Until then every such video fails with DECODER_ERROR_NOT_SUPPORTED, while canPlayType still says "probably", and the
+// wallpaper's box covered the game art in black. This piece stands next to the wallpaper engine and wraps three of its
+// methods; the class itself is not edited (tests/frozen_test.py). When a video fails: the game art comes back, Steam is
+// asked to unlock H.264, the video is tried again a few times, and the wallpaper returns once it has a picture.
+function lwUnlockH264() { try { var S = (typeof SteamClient !== "undefined") ? SteamClient : window.SteamClient; if (S && S.RemotePlay && typeof S.RemotePlay.UnlockH264 === "function") { S.RemotePlay.UnlockH264(); return true; } } catch (e) { } return false; }
+(function () {
+  var P = LiveInjector.prototype, WAITS = [300, 1000, 2500, 5000, 15000], make = P._makeMedia, mount = P.mountOne, swap = P._swapMedia;
+  function later(win, f, ms) { return ((win && win.setTimeout) || setTimeout)(f, ms); }
+  function mountOf(inj, v) { for (var i = 0; i < inj.mounts.length; i++) if (inj.mounts[i].media === v) return inj.mounts[i]; return null; }
+  function artBack(inj, m) { try { if (m._bad) return; m._bad = true; m._revealing = true; m.wrap.style.setProperty("visibility", "hidden", "important"); if (m.isImg) m.el.classList.remove("lw-hero-hide"); inj._hideAllHeroes(); } catch (e) { } }
+  function artGone(inj, m) { try { if (!m._bad) return; m._bad = false; m._revealing = false; m.wrap.style.removeProperty("visibility"); if (m.isImg && m.el.isConnected && inj.pgOn(inj.focusAppId)) m.el.classList.add("lw-hero-hide"); inj._hideAllHeroes(); inj._rehome(); } catch (e) { } }
+  function watch(inj, v, win) {
+    v.addEventListener("error", function () {
+      if (v.__lwDead || !v.getAttribute("src")) return;   // the engine is done with this one: an emptied src also fires "error"
+      v.__lwBad = true; var n = v.__lwTry = (v.__lwTry || 0) + 1, m = mountOf(inj, v); if (m) artBack(inj, m);
+      var asked = lwUnlockH264(); lwLog("video error " + (v.error ? v.error.code + " " + String(v.error.message || "").slice(0, 90) : "?") + " try=" + n + " unlockH264=" + asked);
+      if (n > WAITS.length) { lwLog("video gave up: the game art stays"); if (m) try { inj.showPill(m.doc, m.win, "Decky.wall: Steam can't play this video"); } catch (e) { } return; }
+      later(win, function () { if (v.__lwDead || !v.__lwBad) return; try { if (inj.paused) v.autoplay = false; v.load(); if (!inj.paused) v.play().catch(function () { }); } catch (e) { } }, WAITS[n - 1]);
+    });
+    v.addEventListener("loadeddata", function () {
+      if (v.__lwBad) { v.__lwBad = false; lwLog("video plays after " + v.__lwTry + " tries"); v.__lwTry = 0; }
+      var m = mountOf(inj, v); if (m) artGone(inj, m);
+    });
+  }
+  P._makeMedia = function (doc, win) { var v = make.apply(this, arguments); try { if (v && String(v.tagName).toLowerCase() === "video") watch(this, v, win); } catch (e) { } return v; };
+  // a failed video that is moved to the next game's art stays hidden there too
+  P.mountOne = function () { var r = mount.apply(this, arguments); for (var i = 0; i < this.mounts.length; i++) { var m = this.mounts[i]; if (m.media && m.media.__lwBad) artBack(this, m); } return r; };
+  // from a failed video to a web wallpaper: nothing fires "loadeddata" there, so show it after the engine's own 1 s fade-in limit
+  P._swapMedia = function () { var self = this, r = swap.apply(this, arguments); this.mounts.forEach(function (m) { if (m._bad && m.kind !== "video") later(m.win, function () { if (m.kind !== "video") artGone(self, m); }, 1000); }); return r; };
+})();
+// the same for the preview videos on the "Choose wallpaper" page
+function lwPreviewError(ev) { try { var v = ev.currentTarget, n = v.__lwTry = (v.__lwTry || 0) + 1; if (n > 3 || !v.getAttribute("src")) return; lwUnlockH264(); setTimeout(function () { try { if (!v.isConnected) return; v.load(); if (v.autoplay) v.play().catch(function () { }); } catch (e) { } }, 400 * n); } catch (e) { } }
+
 const LOG = "[LIVE-BG]";
 // Decky.wall fills two tokens: HEAD = base64(JSON {type,title}) (tiny), MEDIA = the
 // heavy payload (video: raw data-URI; web: base64 of the self-contained html).
@@ -671,7 +706,7 @@ function lwBEApply(js){ try { var _G2 = (typeof globalThis !== "undefined" ? glo
 // A separate piece on top of the wallpaper engine, which is v3.2.7's line for line (tests/frozen_test.py). It fills the
 // engine's own library (injector.lib) and calls what the engine always had: setDefault, setAssign, applyForFocus.
 // Two methods are wrapped from outside, below: where a library file lives, and the fence around web wallpapers.
-var J = SP_JSX.jsx, LC_ROUTE = "/live-wallpaper", LC_CACHE = "live-wallpaper.chooser.v1", LC_VERSION = "3.3.0", LC_1337 = "http://localhost:1337/plugins/Live%20Wallpaper/dist/";
+var J = SP_JSX.jsx, LC_ROUTE = "/live-wallpaper", LC_CACHE = "live-wallpaper.chooser.v1", LC_VERSION = "3.3.1", LC_1337 = "http://localhost:1337/plugins/Live%20Wallpaper/dist/";
 // Saved (chooser.json): lib = your library [{id, name}], hide = library copies from the selector you removed, bk = the last
 // desktop bake seen, shuffle / own / sh = shuffling and your own choice underneath, blur, upd = the switches, look = the colours.
 var LC = { lib: [], hide: [], bk: null, shuffle: "off", own: "", sh: { day: "", id: "" }, blur: false, upd: true, look: "black" };
@@ -902,7 +937,7 @@ function lcCard(it, o) { // o: target, onFocus, game, gname
   return J(DFL.Focusable, { key: it.id, className: "lwp-card" + (it.no ? " lwp-off" : "") + (LC.blur && it.adult ? " lwp-hush" : ""), noFocusRing: true, "data-lwid": it.id, onActivate: function () { lcUse(it, o.target); }, onGamepadFocus: function () { o.onFocus && o.onFocus(it.id); },
     onSecondaryButton: function (ev) { lcToggle(it, ev); }, onOptionsButton: function (ev) { lcMenu(it, ev, o.game, o.gname); }, onContextMenu: function (ev) { lcMenu(it, ev, o.game, o.gname); },
     onOKActionDescription: it.no ? "Why not?" : "Use", onSecondaryActionDescription: mine ? "Remove" : "Add to library", onOptionsActionDescription: "More",
-    children: [J("div", { key: "p", className: "lwp-pic", children: [url ? J("img", { key: "i", src: url, loading: "lazy", decoding: "async", alt: "", onError: bad }) : (e && e.type === "video" ? J("video", { key: "v", src: injector.libItemUrl(e.file) + "#t=1", preload: "metadata", muted: true }) : J("img", { key: "i", src: lwThumb(it), alt: "" })),
+    children: [J("div", { key: "p", className: "lwp-pic", children: [url ? J("img", { key: "i", src: url, loading: "lazy", decoding: "async", alt: "", onError: bad }) : (e && e.type === "video" ? J("video", { key: "v", src: injector.libItemUrl(e.file) + "#t=1", preload: "metadata", muted: true, onError: lwPreviewError }) : J("img", { key: "i", src: lwThumb(it), alt: "" })),
       J("div", { key: "t", className: "lwp-tag", children: tags.map(function (t, i) { return J("span", { key: i, className: t[0], children: t[1] }); }) })] }), J("div", { key: "n", className: "lwp-name", children: it.name })] });
 }
 // Wallpaper Engine keeps colours as "r g b" from 0 to 1; Steam's colour picker speaks HSL.
@@ -939,7 +974,7 @@ function LcPreview() {
   var st = SP_REACT.useState(""), id = st[0], set = st[1], b = SP_REACT.useState(0)[1];
   SP_REACT.useEffect(function () { var t = 0; lcFocusPing = function () { clearTimeout(t); t = setTimeout(function () { set(LP.focus); }, 500); b(function (x) { return x + 1; }); }; var off = lcSub(function () { b(function (x) { return x + 1; }); }); return function () { clearTimeout(t); lcFocusPing = function () { }; off(); LP.prev = ""; }; }, []);
   var it = LW.items[LP.prev || id], e = it && lcEntry(it), full = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", border: 0, pointerEvents: "none" }, kid = null, u = e && injector.libItemUrl(e.file);
-  if (e && !gameRunning() && !(LC.blur && it.adult && LP.prev !== it.id)) { if (e.type === "video") kid = J("video", { key: u, src: u, autoPlay: true, muted: true, loop: true, playsInline: true, style: full }); else if (LP.prev === it.id) kid = J("iframe", { key: u, src: u, sandbox: "allow-scripts allow-same-origin", style: full }); }
+  if (e && !gameRunning() && !(LC.blur && it.adult && LP.prev !== it.id)) { if (e.type === "video") kid = J("video", { key: u, src: u, onError: lwPreviewError, autoPlay: true, muted: true, loop: true, playsInline: true, style: full }); else if (LP.prev === it.id) kid = J("iframe", { key: u, src: u, sandbox: "allow-scripts allow-same-origin", style: full }); }
   return J("div", { style: { position: "absolute", inset: 0, overflow: "hidden", background: "#000", zIndex: 0 }, children: [kid, J("div", { key: "d", style: { position: "absolute", inset: 0, background: LP.prev ? "transparent" : "var(--lw-veil)" } })] });
 }
 function LcPage() {
@@ -1031,7 +1066,7 @@ catch (e) {
     console.error(LOG, "apply failed", e);
 } }
 function lwThumb(it){ var name=(it&&(it.name||it.id))||"?"; var h=0; for(var i=0;i<name.length;i++){ h=(h*31+name.charCodeAt(i))>>>0; } var c1="hsl("+(h%360)+",55%,45%)", c2="hsl("+((h*13)%360)+",55%,30%)"; var svg='<svg xmlns="http://www.w3.org/2000/svg" width="144" height="80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c1+'"/><stop offset="1" stop-color="'+c2+'"/></linearGradient></defs><rect width="144" height="80" fill="url(#g)"/></svg>'; return "data:image/svg+xml,"+encodeURIComponent(svg); }
-function lwExportLog(){ var I=injector||{}; var h=["Decky.wall debug log \u2014 engine v3.3.0","time "+new Date().toString(),"settings "+JSON.stringify(settings),"per-game "+JSON.stringify(I.pg||{}),"library "+((I.lib&&I.lib.map(function(x){return x.id+":"+x.type;}).join(","))||"-"),"routes "+lwRoutePaths().join(" "),"state focus="+I.focusAppId+" ("+(I.focusName||"")+") src="+I._focusSrc+" suspend="+I._suspend+" onApp="+I._onApp+" paused="+I.paused+" qamHold="+I._qamHold+" mounts="+(I.mounts?I.mounts.length:0),"payload "+(I.p?String(lwKeyOf(I.p)).slice(0,100):"-")]; try{ I._artProbe("export"); }catch(e){} return lwBECall("log_save", h.concat(["---- events (newest last) ----"]).concat(_lwLog).join("\n")); } /*LW323:log*/
+function lwExportLog(){ var I=injector||{}; var h=["Decky.wall debug log \u2014 engine v3.3.1","time "+new Date().toString(),"settings "+JSON.stringify(settings),"per-game "+JSON.stringify(I.pg||{}),"library "+((I.lib&&I.lib.map(function(x){return x.id+":"+x.type;}).join(","))||"-"),"routes "+lwRoutePaths().join(" "),"state focus="+I.focusAppId+" ("+(I.focusName||"")+") src="+I._focusSrc+" suspend="+I._suspend+" onApp="+I._onApp+" paused="+I.paused+" qamHold="+I._qamHold+" mounts="+(I.mounts?I.mounts.length:0),"payload "+(I.p?String(lwKeyOf(I.p)).slice(0,100):"-")]; try{ I._artProbe("export"); }catch(e){} return lwBECall("log_save", h.concat(["---- events (newest last) ----"]).concat(_lwLog).join("\n")); } /*LW323:log*/
 function Content() {
     const [s, setS] = SP_REACT.useState(settings);
     SP_REACT.useEffect(function () { _lwPanelSet = setS; setS({ ...settings }); return function () { if (_lwPanelSet === setS) _lwPanelSet = null; }; }, []);

@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.1 — No more black screen (not released yet)
+- **Fixed: Home went black instead of showing the wallpaper** (Steam Deck). Steam on Linux can keep H.264, the format of most MP4 files, locked after it starts, and then every such video fails. The plugin now shows the game's art right away, asks Steam to unlock H.264, and brings the wallpaper back once it plays. A video Steam can't play at all leaves the game's art instead of a black box.
+- The preview videos on the **Choose wallpaper** page do the same.
+- **Selector: it says why no wallpapers show up.** With a plugin older than the selector it now asks you to update the plugin, instead of showing nothing. And if Chrome refuses the plugin folder (Chrome from the Discover store), it shows the one command that allows it.
+- **The wallpaper engine itself is still v3.2.7's, unchanged.** The fix is a separate piece next to it.
+- **How to update:** install the new zip.
+
 ## v3.3.0 — Choose wallpapers in Game Mode (2026-12-24)
 - **Your library, right where you open the plugin.** Quick Access → Live Wallpaper starts with all the wallpapers in your library. **A** uses one, **X** removes it. Removing one that is in use asks first and says where; the wallpaper itself stays in Steam.
 - **Choose wallpaper** opens a full page for the controller: **Library**, then **Videos**, **Web** and **Scenes**, with everything on the device.

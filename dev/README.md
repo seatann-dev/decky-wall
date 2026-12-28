@@ -31,6 +31,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | gamepage | 42 |
   | v326engine | 22 |
   | v330 (library, pick, remove, tabs, cursor, button hints, themes, start-up, web fence, shuffle, version line) | 88 |
+  | v331video (a video that fails: art back, unlock, retries, giving up, swaps) | 21 |
   | frozen (the wallpaper engine and backend are v3.2.7's, line for line) | 5 |
 
 - **Selector:**
@@ -42,6 +43,7 @@ This kit is the source, build and tests for Decky.wall, rebuilt 2026-12-18 after
   | v326selector | 9 |
   | v327scene | 23 |
   | v327wp | 57 |
+  | v331selector (why no wallpapers show, Chrome refusing the folder) | 10 |
   | mirror (Python, plugin backend) | 11 |
   | serve (Python, plugin backend: list, file servers, stills, options, library file) | 27 |
   | converter (Python: packages, video layers, finding Steam's things, output; needs ffmpeg) | 13 |
