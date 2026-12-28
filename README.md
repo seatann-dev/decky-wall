@@ -75,7 +75,7 @@ Every wallpaper you subscribe to in Wallpaper Engine shows up by itself, from ev
 | Flatpak Steam | `~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/workshop/content/431960` |
 | The plugin *(read/write)* | `~/homebrew/plugins/Live Wallpaper` |
 
-`431960` is Wallpaper Engine's Steam app ID; Steam names the folder after it. **Linux + Chrome:** Chrome won't open folders under `~/.local/share`, so there you only pick the plugin folder: the plugin shares the Workshop folder inside its own. For wallpapers on an SD card, use **Wallpaper Engine folder…**.
+`431960` is Wallpaper Engine's Steam app ID; Steam names the folder after it. **Linux + Chrome:** Chrome won't open folders under `~/.local/share`, so there you only pick the plugin folder: the plugin shares the Workshop folder inside its own. If Chrome says it can't open that folder (Chrome from the Discover or Bazaar store), allow it once in a terminal, then close every Chrome window and open the selector again: `flatpak override --user --filesystem=~/homebrew/plugins com.google.Chrome`. For wallpapers on an SD card, use **Wallpaper Engine folder…**.
 
 A plugin update removes what the selector copied into the plugin folder. Wallpapers chosen in Game Mode are not affected.
 </details>
